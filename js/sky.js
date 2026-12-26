@@ -1,22 +1,22 @@
 'use strict';
 /* sky.js: the seven skies around the tower, one for each stage of getting over an addiction.
-   The day ranges follow the stages used in recovery programmes, then the terms researchers use for long-term remission.
-   They are rough guides. `from` is the first floor under that sky, and the floor before it always holds a boss. */
+   The words here are the general ones. The borders and words of each substance are in roads.js, which also sets `from`
+   for the run on screen: the first floor under that sky. The floor before it always holds a boss. */
 
 const STAGES = [
-  { id: 'storm', name: 'The Storm', doc: 'Withdrawal', from: 0, when: 'Days 1 to 14',
+  { id: 'storm', name: 'The Storm', doc: 'Withdrawal', from: 0,
     feel: 'Your body is clearing out. Cravings, bad sleep, low energy and a short fuse are all common, and the first days are often the hardest.', tip: 'Water, food, rest, and someone to text. That is a full day here.' },
-  { id: 'pink', name: 'The Pink Cloud', doc: 'The honeymoon', from: 15, when: 'Days 15 to 45',
-    feel: 'Energy and hope come back, and it can feel like the whole thing is solved.', tip: 'Enjoy it. Keep the habits that got you up here, because the next sky is greyer.' },
-  { id: 'wall', name: 'The Long Grey', doc: 'The wall', from: 46, when: 'Days 46 to 120',
+  { id: 'pink', name: 'The Pink Cloud', doc: 'The honeymoon', from: 15,
+    feel: 'Energy and hope come back, and it can feel like the whole thing is solved.', tip: 'Enjoy it, and keep the habits that got you here. The next stretch is greyer.' },
+  { id: 'wall', name: 'The Long Grey', doc: 'The wall', from: 46,
     feel: 'Flat moods, foggy thinking and old cravings often turn up again here. It is a known stretch, not a sign that you are failing.', tip: 'Do the boring things on repeat, and tell someone if it gets heavy.' },
-  { id: 'clear', name: 'Clear Skies', doc: 'Adjustment', from: 121, when: 'Days 121 to 180',
+  { id: 'clear', name: 'Clear Skies', doc: 'Adjustment', from: 121,
     feel: 'The fog starts to lift. Moods settle, and the days feel more like your own.', tip: 'Old places and old friends can still pull. Have a plan for them.' },
-  { id: 'gold', name: 'Golden Hour', doc: 'Resolution', from: 181, when: 'Days 181 to 365',
-    feel: 'Quitting takes up less of the day, which leaves room for the rest of your life.', tip: 'Fill that room with things you actually like.' },
-  { id: 'aurora', name: 'Northern Lights', doc: 'Sustained remission', from: 366, when: 'Years 1 to 5',
+  { id: 'gold', name: 'Golden Hour', doc: 'Resolution', from: 181,
+    feel: 'Quitting takes up less of the day, which leaves room for the rest of your life.', tip: 'Fill the free time with things you actually like.' },
+  { id: 'aurora', name: 'Northern Lights', doc: 'Sustained remission', from: 366,
     feel: 'Past a year, clinicians call this sustained remission. The climb is steadier up here.', tip: 'Someone further down could use a light. You know the way now.' },
-  { id: 'stars', name: 'The Stars', doc: 'Stable remission', from: 1826, when: '5 years and up',
+  { id: 'stars', name: 'The Stars', doc: 'Stable remission', from: 1826,
     feel: 'Past five years, researchers call it stable. The tower keeps going, and so do you.', tip: 'Look down once in a while. You climbed all of that.' }
 ];
 const stageAt = f => { let i = STAGES.length - 1; while (i && STAGES[i].from > f) i--; return i; };

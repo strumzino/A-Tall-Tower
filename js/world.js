@@ -174,7 +174,8 @@ const BOSSES = [
   [365, 'The Whole Year', { R: '#ffb52e', eyes: 3, horn: 'bull', arms: 2, teeth: 8, w: 30, h: 27, grin: 1, belly: '#fff0b8', stripes: '#c0483a' }, 5000],
   [1825, 'Five Long Years', { R: '#4fc0d8', eyes: 3, horn: 'spike', arms: 2, teeth: 8, w: 30, h: 27, grin: 1, belly: '#e0fbff', spots: '#ffd84a', iris: '#7a4ce0' }, 25000]
 ];
-const bossAt = f => { const b = BOSSES.find(b => b[0] === f); if (b) return b; return f > 365 && f % 100 === 0 ? [f, 'Elite of floor ' + f, BOSSES[(f / 100 | 0) % 12][2], 1500] : null; };
+let ring = BOSSES; // the bosses of this run: everyone's, and those that belong to what is being quit (roads.js)
+const bossAt = f => { const b = ring.find(b => b[0] === f); if (b) return b; return f > 365 && f % 100 === 0 ? [f, 'Elite of floor ' + f, BOSSES[(f / 100 | 0) % 12][2], 1500] : null; };
 const nextBoss = f => { while (!bossAt(++f)); return f; };
 const lastBoss = f => { while (f > 0 && !bossAt(f)) f--; return f; };
 
@@ -214,14 +215,14 @@ const I = {
   twin: q => { q.poly(star5(7, 7, 6.6, .5), '#ffd84a', { t: .85 }); q.poly(star5(13, 13, 6.4, .5), '#ff8fb0', { t: .8 }); },
   ball: q => { q.ball(10, 10, 8.4, 8.4, '#fff6ee', { g: .5 }); q.tint((x, y) => { const a = (Math.atan2(y - 6, x - 8) + 3.14) / 6.29 * 6 | 0; return ['#f0384c', null, '#3fb8ff', null, '#ffd23f', null][a]; }); },
   shield: q => { q.poly([[2, 3], [10, 1], [18, 3], [18, 10], [10, 19], [2, 10]], '#4f7fe0', { t: .76 }); q.poly([[10, 4], [15, 5], [15, 10], [10, 15.5]], '#ffd84a', { t: .7 }); },
-  gem: q => { q.poly([[5, 3], [15, 3], [19, 8], [10, 18], [1, 8]], '#ff5fa8', { t: .86, gx: .36 }); q.line(2, 8, 18, 8, '#ff5fa8', .95).line(7, 8, 10, 16, '#ff5fa8', .4).line(13, 8, 10, 16, '#ff5fa8', .3); },
+  gem: (q, c = '#ff5fa8') => { q.poly([[5, 3], [15, 3], [19, 8], [10, 18], [1, 8]], c, { t: .86, gx: .36 }); q.line(2, 8, 18, 8, c, .95).line(7, 8, 10, 16, c, .4).line(13, 8, 10, 16, c, .3); },
   bag: q => { q.ball(10, 12.5, 7.6, 6.6, '#a8602e', { g: .6 }); q.poly([[6, 1], [14, 1], [12, 6], [8, 6]], '#a8602e', { t: .7 }); q.box(6, 5, 8, 2, '#ffd84a'); q.ball(10, 13, 3, 3, '#ffc62e', { g: .8 }); },
   apple: q => { q.ball(7.4, 11.5, 5.8, 6.4, '#e8364e', { g: .6 }).ball(12.6, 11.5, 5.8, 6.4, '#e8364e', { g: .6, o: -.04 }); q.cap(10, 6, 11, 1.6, .9, .9, '#6b3a22'); q.ball(14, 3.4, 3.2, 1.8, '#5fb14a'); },
   goo: q => { q.ball(10, 11, 8, 7.4, '#8a5fc0', { g: .6 }); for (const x of [5, 10, 15]) q.cap(x, 13, x, 17.4, 2, 1.6, '#8a5fc0'); q.bar(6, 9, 3, 3, '#fff6e0').bar(12, 9, 3, 3, '#fff6e0').bar(8, 10, 1, 2, '#24131d').bar(12, 10, 1, 2, '#24131d'); }
 };
 const IC = {};
-const icon = (id, k = 3) => IC[id + k] ||= (() => { const g = new Pix(20, 20); layer(g, I[id]); return g.url(k); })();
-const img = (id, s = 24, alt = '') => `<img src="${icon(id)}" width="${s}" height="${s}" alt="${alt}">`;
+const icon = (id, k = 3, c) => IC[id + k + (c || '')] ||= (() => { const g = new Pix(20, 20); layer(g, q => I[id](q, c)); return g.url(k); })();
+const img = (id, s = 24, alt = '', c) => `<img src="${icon(id, 3, c)}" width="${s}" height="${s}" alt="${alt}">`;
 
 /* ---------- window frames and textures, handed to CSS as variables ---------- */
 function frameUrl(R, cap, inner, k = 3) {

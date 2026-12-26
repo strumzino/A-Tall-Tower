@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>A Tall Tower</title>
-<meta name="claude:search" content="A pixel-art roguelike for quitting a substance, set on an endless mossy tower. Each clean day climbs one floor for XP and coins. The sky around the tower changes with the documented stages of recovery, from withdrawal to long-term remission. Has bosses at milestones, a coin shop of wearable power-ups, an outfit store unlocked by days, minigames and a breathing fight for cravings. Also known as a sobriety tracker, quit counter or habit game.">
+<meta name="claude:search" content="A pixel-art roguelike for quitting a substance, set on an endless mossy tower. Each clean day climbs one floor for XP and coins. The sky around the tower changes with the documented stages of recovery, from withdrawal to long-term remission, and each substance has its own timeline. Several can be quit at once. Has bosses at milestones, a coin shop of wearable power-ups, an outfit store unlocked by days, minigames and a breathing fight for cravings. Also known as a sobriety tracker, quit counter or habit game.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Jersey+20&display=swap">
@@ -16,7 +16,7 @@
   <header id="hud">
     <button id="face" aria-label="Open your log"><canvas width="34" height="34"></canvas></button>
     <div id="lvl"><p><b id="lv">Level 1</b> <span id="rank">Rookie</span></p><div class="meter" role="progressbar" aria-label="XP to next level" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
-    <div id="demo" hidden><b>Demo<span> save, nothing is kept</span></b><button data-demo="1">+1 day</button><button data-demo="7">+7 days</button><button data-demo="coins" aria-label="Add 500 coins">+500<img alt="" width="22" height="22"></button><button data-demo="exit">Exit</button></div>
+    <div id="demo" hidden><b>Test<span> save, nothing is kept</span></b><button data-demo="1">+1 day</button><button data-demo="7">+7 days</button><button data-demo="coins" aria-label="Add 500 coins">+500<img alt="" width="22" height="22"></button><button data-demo="exit">Exit</button></div>
     <p id="purse"><img alt="" width="28" height="28"><b id="coins">0</b><span class="sr"> coins</span></p>
     <button id="snd" aria-label="Sound"></button>
   </header>
@@ -51,6 +51,7 @@
 <script src="js/fx.js"></script>
 <script src="js/sky.js"></script>
 <script src="js/tower.js"></script>
+<script src="js/roads.js"></script>
 <script src="js/rules.js"></script>
 <script src="js/arcade.js"></script>
 <script src="js/opening.js"></script>

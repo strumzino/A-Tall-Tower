@@ -2,7 +2,7 @@
 /* rules.js: what a day is worth, what a slip costs, and where the save lives */
 
 /* ---------- days are whole numbers in the player's own time zone ---------- */
-const DAY = 864e5; let skew = 0; // skew only moves in the demo save
+const DAY = 864e5; let skew = 0; // skew only moves in a test save
 const dnum = (d = new Date()) => Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY) + skew;
 const dstr = n => new Date(n * DAY).toISOString().slice(0, 10);
 const dparse = s => { const [y, m, d] = String(s).split('-').map(Number); return y > 1900 && m && d ? Math.floor(Date.UTC(y, m - 1, d) / DAY) : NaN; };
@@ -32,12 +32,12 @@ const perkText = it => Object.entries(it.perk).map(([k, v]) => PERK[k](v)).join(
 
 /* ---------- the save ---------- */
 const fresh = () => ({
-  v: 1, cid: Math.random().toString(36).slice(2, 10), rev: 0, at: 0, name: '', sub: '', cost: 0, cur: '$',
+  v: 1, cid: Math.random().toString(36).slice(2, 10), rev: 0, at: 0, name: '', subs: [], cost: 0, cur: '$',
   g: 'm', pool: 'b', shuffle: false, shufDay: 0, skin: SKINS[1], hair: DYES[1], style: 'tuft', outfit: 'tee_m', wear: {}, own: [],
   xp: 0, coins: 0, total: 0, peak: 0, best: 0, run: { n: 1, start: dnum(), floor: 0, boons: [], beat: 0 }, picks: [], past: [],
   crav: { n: 0, day: 0, c: 0 }, play: { day: 0, used: 0, best: {} }, buys: { day: 0, ids: [] }, snd: true
 });
-let S = null, demo = false;
+let S = null, held = null, demo = false; // the save being played, one waiting on the title screen, and whether S is a test save that is never written
 
 const need = L => 150 + 50 * (L - 1);
 function levelOf(xp) { let L = 1; while (xp >= need(L)) { xp -= need(L); L++; } return { L, into: xp, need: need(L) }; }
@@ -108,12 +108,13 @@ const priceOf = (id, shelf = deals()) => shelf.includes(id) ? Math.round(ITEMS[i
 
 /* ---------- saving: this browser at once, the player's private cloud row when there is one ---------- */
 const Save = {
-  key: 'one-more-day', /* the game's first name. Changing it would lose the saves kept in browsers */ ref: null, ready: false, busy: false, again: false, where: 'here', onCloud: null,
+  key: 'one-more-day', /* the game's first name. Changing it would lose the saves kept in browsers */ ref: null, ready: false, busy: false, again: false, where: 'here', last: '',
   local() { try { return JSON.parse(localStorage.getItem(this.key)); } catch { return null; } },
-  put() { if (demo || !S) return; S.rev++; S.at = Date.now(); try { localStorage.setItem(this.key, JSON.stringify(S)); } catch { } this.push(); },
+  put() { if (demo || !S) return; S.rev++; S.at = Date.now(); this.keep(S); this.push(); },
+  keep(s) { this.last = JSON.stringify(s); try { localStorage.setItem(this.key, this.last); } catch { } },
   async push() {
-    if (!this.ref || !this.ready || demo) return; if (this.busy) { this.again = true; return; } this.busy = true;
-    try { await this.ref.set(JSON.parse(JSON.stringify(S))); this.where = 'cloud'; } catch (e) { if (e?.code === 'unavailable') setTimeout(() => this.push(), 4000 + Math.random() * 3000); else this.where = 'here'; }
+    if (!this.ref || !this.ready || !this.last) return; if (this.busy) { this.again = true; return; } this.busy = true;
+    try { await this.ref.set(JSON.parse(this.last)); this.where = 'cloud'; } catch (e) { if (e?.code === 'unavailable') setTimeout(() => this.push(), 4000 + Math.random() * 3000); else this.where = 'here'; }
     this.busy = false; if (this.again) { this.again = false; this.push(); }
   },
   /* calls back with the cloud save, null when there is none, or 'slow' while it can't be reached */
