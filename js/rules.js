@@ -108,7 +108,7 @@ const priceOf = (id, shelf = deals()) => shelf.includes(id) ? Math.round(ITEMS[i
 
 /* ---------- saving: this browser at once, the player's private cloud row when there is one ---------- */
 const Save = {
-  key: 'one-more-day', ref: null, ready: false, busy: false, again: false, where: 'here', onCloud: null,
+  key: 'one-more-day', /* the game's first name. Changing it would lose the saves kept in browsers */ ref: null, ready: false, busy: false, again: false, where: 'here', onCloud: null,
   local() { try { return JSON.parse(localStorage.getItem(this.key)); } catch { return null; } },
   put() { if (demo || !S) return; S.rev++; S.at = Date.now(); try { localStorage.setItem(this.key, JSON.stringify(S)); } catch { } this.push(); },
   async push() {

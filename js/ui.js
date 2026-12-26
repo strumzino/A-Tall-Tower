@@ -352,7 +352,7 @@ const HE = { g: 'm', skin: SKINS[1], hair: DYES[1], style: 'tuft', outfit: 'tee_
 function make() {
   const st = D.step; intro.scrollTop = 0; intro.dataset.step = st;
   if (st === 1) {
-    intro.innerHTML = `<div><h1 class="logo">One more<br>day</h1><p class="lead">There is a tower. One clean day climbs one floor.</p><h2>Choose your fella</h2><div class="duo"><button class="pickme" data-g="m"><canvas></canvas>Male</button><button class="pickme" data-g="f"><canvas></canvas>Female</button></div><button class="link" data-trial>Look around in a demo save first</button></div>`;
+    intro.innerHTML = `<div><h1 class="logo">A Tall<br>Tower</h1><p class="lead">One clean day climbs one floor.</p><h2>Choose your fella</h2><div class="duo"><button class="pickme" data-g="m"><canvas></canvas>Male</button><button class="pickme" data-g="f"><canvas></canvas>Female</button></div><button class="link" data-trial>Look around in a demo save first</button></div>`;
     intro.querySelectorAll('.pickme canvas').forEach((c, i) => alive(c, IDLE, 560, i ? SHE : HE, { w: 72, h: 164, tall: .4 }));
   } else if (st === 2) {
     const rows = [['m', 'Male', 'Hoodies, armour, a tuxedo', ['hoodie', 'knight', 'tux']], ['f', 'Female', 'Dresses, plate, a biker jacket', ['polka', 'valkyrie', 'biker']], ['b', 'Both', 'Everything goes in rotation', ['wizard', 'witch', 'astro']]];

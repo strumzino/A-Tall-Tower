@@ -1,4 +1,4 @@
-# One more day
+# A Tall Tower
 
 A pixel-art roguelike for quitting a substance. There is a tower nobody has ever found the top of. Every clean day climbs one floor and pays XP and coins.
 
