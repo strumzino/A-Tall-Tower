@@ -139,8 +139,9 @@ function hud() {
 function home() {
   const r = S.run, n = pending(), nb = nextBoss(r.floor), a = lastBoss(r.floor), len = nb - a, got = r.floor - a, rest = r.start > today();
   $('#floor').textContent = r.floor ? 'Floor ' + r.floor.toLocaleString() : 'Ground floor'; $('#place').textContent = where(r.floor); $('#who').textContent = S.name || 'Fella';
-  $('#cells').innerHTML = (len <= 7 ? Array.from({ length: len }, (_, i) => `<i class="${i < got ? 'on' : ''}"></i>`).join('') : `<i class="long" style="--w:${got / len * 100}%"></i>`) + img('skull', 28);
-  $('#next').textContent = nb - r.floor === 1 && n ? `Boss floor: ${bossAt(nb)[1]}` : `Boss in ${plural(nb - r.floor, 'floor')}`;
+  const near = n && nb - r.floor === 1; // the boss is next: its name takes the room of the progress bar
+  $('#cells').innerHTML = (near ? '' : len <= 7 ? Array.from({ length: len }, (_, i) => `<i class="${i < got ? 'on' : ''}"></i>`).join('') : `<i class="long" style="--w:${got / len * 100}%"></i>`) + img('skull', 28);
+  $('#next').textContent = near ? `Boss floor: ${bossAt(nb)[1]}` : `Boss in ${plural(nb - r.floor, 'floor')}`;
   const count = {}; for (const b of r.boons) count[b] = (count[b] || 0) + 1;
   $('#buffs').innerHTML = Object.keys(count).map(b => `<li><button data-boon="${b}" aria-label="${BOONS[b].name}: ${BOONS[b].text}">${img(BOONS[b].icon, 28)}</button></li>`).join('');
   const g = $('#go'), t = ticketsLeft(); g.className = 'btn big' + (n ? ' gold ready' : ' teal'); g.disabled = !n && !t; g.dataset.do = n ? 'claim' : 'play';
