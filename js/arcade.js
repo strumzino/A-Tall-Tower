@@ -33,7 +33,7 @@ function block(x, X, Y, w, h, base) { const R = ramp(base), c = i => `rgb(${R[i]
 
 /* ---------- Loot Rain ---------- */
 function gameRain(C) {
-  const { W, H } = C, fy = H - 24, room = drawRoom(roomFor(S.run.floor).id, W, H, fy, W >> 1), pace = clamp((fy - 150) / 260, .62, 1.38), /* same time to react on a short screen as on a tall one */ things = []; let x = W / 2, tx = x, wait = .4, t = 0, step = 0, sad = 0, glad = 0, dir = 1;
+  const { W, H } = C, fy = H - 24, room = stageRoom(S.run.floor, W, H, fy, W >> 1), pace = clamp((fy - 150) / 260, .62, 1.38), /* same time to react on a short screen as on a tall one */ things = []; let x = W / 2, tx = x, wait = .4, t = 0, step = 0, sad = 0, glad = 0, dir = 1;
   Object.assign(C, { time: 40, hearts: 3, combo: 0 });
   return {
     move(px) { tx = clamp(px, 22, W - 22); }, tap(px) { if (px != null) this.move(px); },
@@ -84,10 +84,10 @@ function gameStack(C) {
 
 /* ---------- Tower Dash ---------- */
 function gameDash(C) {
-  const { W, H } = C, fy = H - 44, LW = 360, g = new Pix(LW, H), pal = { caves: '#4f7f8c', mine: '#8a6552', hall: '#c4b697', library: '#8a5a3a', ramparts: '#8fa3b8', clouds: '#d9a0b0', summit: '#c9a860' }[roomFor(S.run.floor).id] || '#5f7690';
-  each(g, 0, 0, LW, fy - 8, (x, y) => { const r = Math.floor(y / 10), X = (x + (r & 1) * 10) % LW, b = Math.floor(X / 20), lx = X % 20, ly = y % 10; g.put(x, y, ramp(pal), !lx || !ly ? .1 : .34 + (hash(b, r) - .5) * .16 + (ly === 1 ? .1 : 0)); });
+  const { W, H } = C, fy = H - 44, LW = 360, g = new Pix(LW, H), si = stageAt(S.run.floor), pal = STONE[si].base, sk = SKIES[si].stops, A = hex(si ? sk[3][1] : '#171420'), B = hex(si ? sk[0][1] : '#2b2733'); // no windows in the first stage, only dark alcoves
+  each(g, 0, 0, LW, fy - 8, (x, y) => { const r = Math.floor(y / 10), X = (x + (r & 1) * 10) % LW, b = Math.floor(X / 20), lx = X % 20, ly = y % 10; g.put(x, y, ramp(si < 2 && noise(Math.abs(x - LW / 2) / 11 + 3, y / 8) * .7 + noise(Math.abs(x - LW / 2) / 3, y / 3) * .3 > .58 + si * .05 ? '#4d6b36' : pal), !lx || !ly ? .1 : .34 + (hash(b, r) - .5) * .16 + (ly === 1 ? .1 : 0)); });
   const tall = clamp(fy - 146, 100, 236), top = fy - 96 - tall; // windows and banners fill whatever height the screen has
-  for (const x of [60, 180, 300]) arch(g, x, fy - 96, 24, tall, (X, Y) => { const s = clamp((Y - top) / tall); g.px(X, Y, [lerp(70, 190, s), lerp(140, 220, s), lerp(210, 240, s)]); if (X === x || (Y % 22) === 0) g.put(X, Y, ramp('#7d8894'), .3); });
+  for (const x of [60, 180, 300]) arch(g, x, fy - 96, 24, tall, (X, Y) => { const s = clamp((Y - top) / tall); g.px(X, Y, A.map((v, i) => lerp(v, B[i], s))); if (si && (X === x || (Y % 22) === 0)) g.put(X, Y, ramp('#7d8894'), .3); });
   for (const [x, c] of [[120, '#c8303f'], [240, '#3a68c0'], [0, '#e0a326'], [360, '#e0a326']]) layerIn(g, q => { q.box(x - 17, top + 12, 35, 4, '#8a5a34'); q.col(x, top + 15, top + 92, () => 13, c, { fold: 1, fd: .16 }); q.cut((X, Y) => Y > top + 80 && Math.abs(X - x) < (Y - top - 80) * 1.1); q.tint((X, Y) => Y > top + 16 && Math.abs(Math.abs(X - x) - 10) < 1 ? '#ffe3a0' : null); q.poly(star5(x, top + 46, 7), '#ffe3a0', { t: .8 }); });
   each(g, 0, fy - 8, LW, H, (x, y) => { const r = Math.floor((y - fy + 8) / 13), lx = (x + (r & 1) * 15) % 30, ly = (y - fy + 8) % 13; g.put(x, y, ramp('#b08a5c'), !ly ? (r ? .15 : .9) : !lx ? .2 : .52 - r * .06 + (ly === 1 ? .1 : 0)); });
   const strip = g.canvas(), X0 = Math.round(W * .28), things = []; let dist = 0, y = 0, v = 0, jumps = 0, next = W * .9, step = 0, safe = 0, coins = 0; C.hearts = 3; C.unit = 'm';
@@ -150,7 +150,7 @@ function tube(html, foot, need) {
 function playGame(id) {
   return new Promise(done => {
     const meta = GAMES[id], T = tube(`<span>${img('xp')}<b id="sc">0</b></span><span id="hp"></span><span id="tm"></span>`, `${meta.how} <span class="dim">${matchMedia('(pointer:fine)').matches ? meta.keys + '.' : ''}</span>`, meta.need), { el, x, s } = T, $ = i => cab.querySelector(i);
-    let live = true, over = false, last = 0, held = 0;
+    let live = true, over = false, dead = false, last = 0, held = 0;
     const C = { W: T.W, H: T.H, score: 0, key: 0,
       say(px, py, txt, col) { const d = document.createElement('b'); d.className = 'dmg'; d.textContent = txt; d.style.cssText = `left:${clamp(px * s - 30, 4, el.clientWidth - 130)}px;top:${Math.max(4, py * s - 30)}px;font-size:36px;color:${col || '#fff'}`; el.append(d); setTimeout(() => d.remove(), 700); },
       shake() { el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); }, hurt() { this.hearts--; Snd.play('ouch'); Snd.buzz(40); this.shake(); if (this.hearts <= 0) this.end(); }, end() { over = true; } };
@@ -159,11 +159,11 @@ function playGame(id) {
     const down = e => { e.preventDefault(); held = 1; if (live) G.tap(...at(e)); }, move = e => { if (G.move && (held || e.pointerType === 'mouse')) G.move(at(e)[0]); }, up = () => held = 0;
     const key = e => { const on = e.type === 'keydown'; if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { C.key = on ? e.key === 'ArrowLeft' ? -1 : 1 : 0; e.preventDefault(); } else if (on && !e.repeat && [' ', 'ArrowUp', 'Enter'].includes(e.key) && e.target.id !== 'quit') { e.preventDefault(); if (!over && last) G.tap(null); } else if (on && +e.key) G.num?.(+e.key); else if (on && e.key === 'Escape') over = true; };
     el.addEventListener('pointerdown', down); el.addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('keydown', key); addEventListener('keyup', key); $('#quit').onclick = () => over = true;
-    const stop = () => { live = false; cabOpen = null; removeEventListener('pointerup', up); removeEventListener('keydown', key); removeEventListener('keyup', key); cab.hidden = true; cab.innerHTML = ''; }; cabOpen = () => { stop(); done(null); };
+    const stop = () => { live = false; dead = true; cabOpen = null; removeEventListener('pointerup', up); removeEventListener('keydown', key); removeEventListener('keyup', key); cab.hidden = true; cab.innerHTML = ''; }; cabOpen = () => { stop(); done(null); };
     hud(); G.draw(x, 0); live = false; const n = document.createElement('div'); n.className = 'shout'; el.append(n); let c = 3;
-    const q = FIGURES[id](), warm = () => { if (q.length && cabOpen) { frame(q.shift()); setTimeout(warm, 20); } }; warm();
-    const count = () => { if (!cabOpen) return; if (over) { stop(); return done(null); } if (c) { n.innerHTML = `${c}<small></small>`; n.lastChild.textContent = meta.how; Snd.play('move', 12 - c * 4); c--; return setTimeout(count, 620); } n.remove(); Snd.play('ok'); live = true; requestAnimationFrame(loop); };
-    const loop = t => { if (!live) return; const dt = last ? Math.min(.045, (t - last) / 1000) : .016; last = t; if (!over) G.step(dt); G.draw(x, dt); hud(); if (over) { const sc = C.score; live = false; Snd.play('ko'); return setTimeout(() => { if (cabOpen) { stop(); done(sc); } }, 480); } requestAnimationFrame(loop); };
+    const q = FIGURES[id](), warm = () => { if (q.length && !dead) { frame(q.shift()); setTimeout(warm, 20); } }; warm();
+    const count = () => { if (dead) return; if (over) { stop(); return done(null); } if (c) { n.innerHTML = `${c}<small></small>`; n.lastChild.textContent = meta.how; Snd.play('move', 12 - c * 4); c--; return setTimeout(count, 620); } n.remove(); Snd.play('ok'); live = true; requestAnimationFrame(loop); };
+    const loop = t => { if (!live) return; const dt = last ? Math.min(.045, (t - last) / 1000) : .016; last = t; if (!over) G.step(dt); G.draw(x, dt); hud(); if (over) { const sc = C.score; live = false; Snd.play('ko'); return setTimeout(() => { if (!dead) { stop(); done(sc); } }, 480); } requestAnimationFrame(loop); };
     count();
   });
 }
@@ -173,7 +173,7 @@ const GRUMBLES = [['Hey! Look at me!', 'I am very loud today.', 'Is anyone liste
 function fightCraving() {
   return new Promise(done => {
     const foe = CRAVINGS[Math.random() * CRAVINGS.length | 0], T = tube(`<span id="foe"></span><span class="hp" style="flex:1"><i style="width:100%"></i></span>`, `<div id="breath"><button class="btn big" id="puff">Hold to breathe in</button><button class="link" id="person">I need to talk to a person</button></div>`, [230, 330]), { el, x, W, H, s } = T, $ = i => cab.querySelector(i);
-    $('#foe').textContent = foe.name; const fy = Math.round(H * .8), fx_ = Math.round(W * .27), room = drawRoom(roomFor(S.run.floor).id, W, H, fy, fx_), ok = monster(foe).canvas(), ouch = monster(foe, 1).canvas(), hitBy = 17 * (1 + power().hit / 100), btn = $('#puff');
+    $('#foe').textContent = foe.name; const fy = Math.round(H * .8), fx_ = Math.round(W * .27), room = stageRoom(S.run.floor, W, H, fy, fx_), ok = monster(foe).canvas(), ouch = monster(foe, 1).canvas(), hitBy = 17 * (1 + power().hit / 100), btn = $('#puff');
     let hp = 100, st = 'wait', t = 0, held = false, taps = false, power_ = 0, live = true, last = 0, clock = 0, gusts = [], dealt = 0, dead = 0, breaths = 0, line = 0;
     const talk = document.createElement('div'); talk.className = 'shout'; talk.style.cssText = 'place-content:start center;padding-top:14px'; talk.innerHTML = '<small></small>'; el.append(talk);
     const grumble = () => { const k = clamp((100 - hp) / 26 | 0, 0, 3); talk.firstChild.textContent = `${foe.name}: “${GRUMBLES[k][line++ % 3]}”`; }; grumble();

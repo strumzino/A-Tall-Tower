@@ -11,7 +11,7 @@ const party = new Party(pop.querySelector('.fx'));
   const r = document.documentElement.style, w = new Pix(24, 16);
   each(w, 0, 0, 24, 16, (x, y) => w.put(x, y, ramp('#a3603a'), !(y % 8) ? .2 : .5 + (noise(x / 7 + (y >> 3) * 9, y / 1.4) - .5) * .3 + (y % 8 === 1 ? .1 : 0)));
   r.setProperty('--f1', frameUrl('#a3603a', '#ffc62e', '#3a1b27', 3)); r.setProperty('--f2', frameUrl('#a3603a', '#ffc62e', '#2a1420', 2)); r.setProperty('--woodtex', `url(${w.url(2)})`);
-  $('#purse img').src = $('#demo img').src = icon('coin'); $('#fight img').src = icon('wind');
+  $('#purse img').src = $('#demo img').src = icon('coin'); $('#fight img').src = icon('wind'); $('#chart').src = icon('map');
 }
 
 /* ---------- the fella, as canvases ---------- */
@@ -26,40 +26,81 @@ function alive(cv, frames, ms = 220, look, { tall = .4, w = 90, h = 174 } = {}) 
 }
 const CHEER = [{ pose: 'cheer', mood: 'happy' }, { pose: 'cheer', mood: 'happy', bob: 1 }], IDLE = [{}, { bob: 1 }, {}, { bob: 1, blink: 1 }];
 
-/* ---------- the room behind everything ---------- */
+const where = f => STAGES[stageAt(f)].name + (f ? ', ' + height(f) : '');
+/* ---------- the tower behind everything, or the place you are visiting ---------- */
 const scene = {
-  cv: $('#scene'), W: 0, H: 0, s: 3, fy: 0, cx: 0, room: null, key: '', t: 0, blink: 2, doing: null, walk: null, motes: [], hearts: [], rooms: new Map(),
-  id() { const a = game.dataset.at; return a === 'shop' ? 'shop' : a === 'outfits' ? 'wardrobe' : a === 'arcade' ? 'arcade' : S && a !== 'intro' ? roomFor(S.run.floor).id : 'dungeon'; },
+  cv: $('#scene'), W: 0, H: 0, s: 3, fy: 0, cx: 0, room: null, key: '', t: 0, blink: 2, doing: null, at: 0, trip: null, stroll: null, motes: [], hearts: [], rooms: new Map(),
+  id() { return !Opening.on && S && { shop: 'shop', outfits: 'wardrobe', arcade: 'arcade' }[game.dataset.at] || ''; }, // '' is the tower itself
+  px(f = this.at) { return f ? this.cx : this.cx - 46; }, // outside, he stands beside the door
   layout() {
-    const vw = game.clientWidth, vh = game.clientHeight, a = game.dataset.at, R = e => e.getBoundingClientRect(); if (!vw) return; const bar = Math.max(R($('#hud')).bottom, demo ? R($('#demo')).bottom : 0);
-    let x0 = 0, x1 = vw, y0 = 90, y1 = vh - 90, low = 0, body = 166, wide = 92; // low: how much of the legs may hide behind a window
-    if (a === 'home') { const p = R($('#low')), q = R($('#sign')); y1 = p.top - 8; if (vw < 680) { y0 = R($('#boss')).bottom + 4; low = clamp(body - y1 + y0, 0, 80); } else { y0 = bar; x0 = q.right; x1 = vw - x0; body = 158; wide = 76; if (p.left > vw * .3) { x0 = R($('#boss')).right; x1 = p.left; y1 = R($('#dock')).top - 6; body = 152; wide = 64; } } } else if (!win.hidden) { const w = R(win); if (vw >= 680) { x1 = w.left - 4; y1 = R($('#dock')).top - 34; } else { y1 = w.top - 46; if (a !== 'outfits') low = 56; } y0 = bar + 6; if (a === 'outfits') low = clamp(body - y1 + y0, 0, 80); }
-    const d = dpr(), s = clamp(Math.floor(Math.min((y1 - y0) / (body - low), (x1 - x0) / wide) * d) / d, 1, 5), W = Math.ceil(vw / s), H = Math.ceil(vh / s), fy = Math.floor(y1 / s) - 2 + low, cx = Math.round((x0 + x1) / 2 / s), key = [this.id(), W, H, fy, cx].join();
-    if (key !== this.key) { this.key = key; Object.assign(this, { W, H, s, fy, cx }); this.cv.width = W; this.cv.height = H; this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px'; this.x = this.cv.getContext('2d'); if (!this.rooms.has(key)) { if (this.rooms.size > 7) this.rooms.delete(this.rooms.keys().next().value); this.rooms.set(key, drawRoom(this.id(), W, H, fy, cx)); } this.room = this.rooms.get(key); this.motes = []; }
-    const p = $('#pet').style, h = R($('#home')); p.width = 60 * s + 'px'; p.height = 158 * s + 'px'; p.marginLeft = -30 * s + 'px'; p.top = (fy - 156) * s - h.top + 'px'; this.draw(0);
+    const vw = game.clientWidth, vh = game.clientHeight, a = game.dataset.at, d = dpr(), id = this.id(), R = e => e.getBoundingClientRect(); if (!vw) return; const bar = Math.max(R($('#hud')).bottom, demo ? R($('#demo')).bottom : 0);
+    const side = matchMedia('(min-width: 560px) and (max-height: 560px)').matches, big = vw >= 680 || side; // side: a phone lying down
+    let x0 = 0, x1 = vw, y0 = 90, y1 = vh * .66, low = 0, body = 186, wide = 92; // low: how much of the legs may hide behind a window
+    if (Opening.on || !S) { /* the title, the first questions and the opening share this one view */ } else if (a === 'home') {
+      const p = R($('#low')), q = R($('#sign')), b = R($('#boss')), t = R($('#dock')).top - 6; y1 = p.top - 8; y0 = b.bottom + 4; body = 172; $('#buffs').style.setProperty('--n', Math.max(2, Math.floor((p.top - 13 - R($('#buffs')).top) / 53))); // one column beside the tower while it fits
+      if (side) { y0 = bar; y1 = t; x0 = b.right; x1 = p.left; body = 160; wide = 64; } else if (big && Math.min((y1 - bar) / 186, (vw - q.right * 2) / 76) > (y1 - y0) / 172) { y0 = bar; x0 = q.right; x1 = vw - x0; body = 186; wide = 76; } else if (!big) low = clamp(158 - y1 + y0, 0, 80);
+    } else if (!win.hidden) { const w = R(win); body = 166; if (big) { x1 = w.left - 4; y1 = R($('#dock')).top - 34; } else { y1 = w.top - 46; if (a !== 'outfits') low = 56; } y0 = bar + 6; if (a === 'outfits') low = clamp(body - y1 + y0, 0, 80); }
+    low = Math.round(low); const most = id ? 5 : Math.max(1, Math.min(Math.round(vw / 265 * d), Math.floor(vh / 300 * d)) / d), s = clamp(Math.floor(Math.min((y1 - y0) / (body - low), (x1 - x0) / wide) * d) / d, 1, most), W = Math.ceil(vw / s), H = Math.ceil(vh / s), fy = Math.floor(y1 / s) - 2 + low, cx = Math.round((x0 + x1) / 2 / s), key = [id, W, H, fy, cx].join();
+    if (key !== this.key) { this.key = key; Object.assign(this, { W, H, s, fy, cx }); this.cv.width = W; this.cv.height = H; this.cv.style.width = W * s + 'px'; this.cv.style.height = H * s + 'px'; this.x = this.cv.getContext('2d'); this.motes = []; if (id && !this.rooms.has(key)) { if (this.rooms.size > 5) this.rooms.delete(this.rooms.keys().next().value); this.rooms.set(key, drawRoom(id, W, H, fy, cx)); } this.room = id ? this.rooms.get(key) : null; }
+    if (!id) Tower.fit({ W, H, fy, cx, top: Math.round(76 / s) });
+    const p = $('#pet').style, h = R($('#home')); p.left = this.px(S?.run.floor) * s + 'px'; p.width = 60 * s + 'px'; p.height = 158 * s + 'px'; p.marginLeft = -30 * s + 'px'; p.top = (fy - 156) * s - h.top + 'px'; this.draw(0);
   },
   do(name, secs = 1.4) { this.doing = { name, t: 0, d: secs }; },
-  next(cb) { if (calm) return cb(); this.walk = { t: 0, out: true, cb }; },
-  mote(front) {
-    const { W, H, fy, room, motes, x } = this, fx = room.fx, want = { ember: 16, drip: 20, glint: 14, leaf: 12, dust: 22 }[fx] || 0; if (front) return;
-    while (motes.length < want) { const f = room.flames && any(room.flames); motes.push(fx === 'ember' ? { x: f[0], y: f[1], vx: (Math.random() - .5) * 9, vy: -12 - Math.random() * 20, l: Math.random() * 2, c: any(['#ffd86b', '#ff9d3c', '#f0643c']) } : { x: Math.random() * W, y: Math.random() * fy, vx: fx === 'leaf' ? 6 + Math.random() * 8 : (Math.random() - .5) * 4, vy: fx === 'drip' ? 60 + Math.random() * 50 : fx === 'leaf' ? 9 + Math.random() * 8 : (Math.random() - .5) * 4, l: .6 + Math.random() * 3, c: fx === 'drip' ? '#a8ecff' : fx === 'leaf' ? any(['#ffb3cc', '#ffe9a0', '#b5e08a']) : fx === 'glint' ? '#fff6d0' : '#ffe9b8' }); }
+  /* up the stairs. cb runs once he is standing on the new floor */
+  rise(from, to, cb) { if (calm || to <= from) { this.at = to; return cb(); } const n = Math.min(to - from, 24); this.trip = { from, to, n, cb, t: 0, out: from ? .8 : 1.15, lift: clamp(.72 + n * .17, .9, 3.6), into: .72, tick: from }; this.motes = []; game.classList.add('ride'); if (!from) Snd.play('door'); },
+  /* paint what the climb will pass, one piece at a time, while the popups are up */
+  async ready(from, to) { const jobs = [() => Tower.room(to), () => from || Tower.foot(1)]; for (let i = stageAt(from); i <= Math.min(6, stageAt(to) + 1); i++) jobs.push(() => Sky.tile(i), () => Sky.clouds(i), () => i && Sky.strip(i), () => Tower.wall(STAGES[i].from + 1), () => Tower.wall(STAGES[i].from + 2)); for (const f of jobs) { await wait(50); f(); } },
+  /* the first walk up to the door, from the edge of the screen */
+  arrive(cb) { this.at = 0; this.stroll = { t: 0, d: clamp((this.px(0) + 40) / 74, 2.2, 4.2), cb }; },
+  settle() { this.at = S ? S.run.floor : 0; this.trip = this.stroll = null; game.classList.remove('ride'); },
+
+  specks(dt, fx, flames, x0, x1, y0, y1, k = 1) {
+    const { x, motes } = this, want = ({ ember: 16, drip: 20, glint: 14, dust: 22 }[fx] || 0) * k; if (calm) return;
+    while (motes.length < want) { const f = flames?.length && any(flames); motes.push(fx === 'ember' && f ? { x: f[0], y: f[1], vx: (Math.random() - .5) * 9, vy: -12 - Math.random() * 20, l: Math.random() * 2, c: any(['#ffd86b', '#ff9d3c', '#f0643c']) } : { x: lerp(x0, x1, Math.random()), y: lerp(y0, y1, Math.random()), vx: (Math.random() - .5) * 4, vy: (Math.random() - .5) * 4, l: .6 + Math.random() * 3, c: fx === 'glint' ? '#fff6d0' : '#ffe9b8' }); }
+    this.motes = motes.filter(m => (m.l -= dt) > 0 && m.y < y1 + 6 && m.x > x0 && m.x < x1);
+    for (const m of this.motes) { m.x += m.vx * dt; m.y += m.vy * dt; x.fillStyle = m.c; x.globalAlpha = Math.min(1, m.l * 1.6) * (fx === 'dust' ? .5 : .9); if (fx === 'glint') { const k = Math.sin(m.l * 5) > .3 ? 2 : 1; x.fillRect(m.x - k | 0, m.y | 0, k * 2 + 1, 1); x.fillRect(m.x | 0, m.y - k | 0, 1, k * 2 + 1); } else x.fillRect(m.x | 0, m.y | 0, 1, 1); } x.globalAlpha = 1;
   },
+  /* how he stands when nothing is happening, or while he waves, hops or cheers: [pose, height off the floor] */
+  stance(dt) {
+    const t = this.t, d = this.doing; let o = { bob: t % 1.15 > .58, blink: false }, up = 0; this.blink -= dt; if (this.blink < 0) { o.blink = true; if (this.blink < -.14) this.blink = 1.8 + Math.random() * 3.4; }
+    if (d) { d.t += dt; if (d.t > d.d) this.doing = null; else if (d.name === 'cheer') { o = { pose: 'cheer', mood: 'happy' }; up = Math.abs(Math.sin(d.t * 8)) * 11; } else if (d.name === 'hop') { o = { pose: 'jump', mood: 'happy' }; up = Math.sin(d.t / d.d * Math.PI) * 13; } else if (d.name === 'wave') o = { pose: d.t * 3.4 % 1 > .5 ? 'wave' : 'wave2', mood: 'happy' }; else if (d.name === 'sad') o = { mood: 'sad', bob: t % 1.6 > .8 }; }
+    return [o, Math.round(up)];
+  },
+  put(o, X, Y) { this.x.drawImage(frame(o), Math.round(X) - CX, Math.round(Y) - FY + 1); },
   draw(dt) {
-    const { x, W, H, fy, cx, room } = this; if (!room) return; this.t += dt; const t = this.t; x.drawImage(room.canvas, 0, 0);
-    if (room.falls) for (const f of room.falls) for (let i = 0; i < 16; i++) { const X = Math.round(f - 12 + i * 1.6), Y = (t * 130 + hash(i, 3) * 400) % (fy + 30) - 30; x.fillStyle = i % 3 ? 'rgba(220,250,255,.55)' : 'rgba(90,200,235,.7)'; x.fillRect(X, Y | 0, 1, Math.min(24, fy - 6 - Y)); }
-    if (room.flames) for (const [a, b] of room.flames) for (let j = 0; j < 13; j++) { const w = (j < 4 ? 2 + j * .7 : 5 - (j - 4) * .52) + Math.sin(t * 13 + j * .9 + a) * .7, o = Math.sin(t * 9 + j * .55 + a) * j * .16; for (const [c, k] of [['#f0542c', 1], ['#ffab2e', .66], ['#fff0a8', .32]]) { const q = Math.round(w * k); if (q > 0 && (k > .5 || j < 7)) { x.fillStyle = c; x.fillRect(Math.round(a + o - q / 2), b + 3 - j, q, 1); } } }
-    this.mote(); this.motes = this.motes.filter(m => (m.l -= dt) > 0 && m.y < fy + 6);
-    for (const m of this.motes) { m.x += m.vx * dt; m.y += m.vy * dt; x.fillStyle = m.c; x.globalAlpha = Math.min(1, m.l * 1.6) * (room.fx === 'dust' ? .5 : .9); if (room.fx === 'glint') { const k = Math.sin(m.l * 5) > .3 ? 2 : 1; x.fillRect(m.x - k | 0, m.y | 0, k * 2 + 1, 1); x.fillRect(m.x | 0, m.y - k | 0, 1, k * 2 + 1); } else x.fillRect(m.x | 0, m.y | 0, room.fx === 'leaf' ? 2 : 1, room.fx === 'drip' ? 4 : 1); } x.globalAlpha = 1;
-    if (!S || game.dataset.at === 'intro') return;
-    let o = { bob: t % 1.15 > .58, blink: false }, X = cx - CX, Y = fy - FY + 1; this.blink -= dt; if (this.blink < 0) { o.blink = true; if (this.blink < -.14) this.blink = 1.8 + Math.random() * 3.4; }
-    const d = this.doing; if (d) { d.t += dt; if (d.t > d.d) this.doing = null; else if (d.name === 'cheer') { o = { pose: 'cheer', mood: 'happy' }; Y -= Math.round(Math.abs(Math.sin(d.t * 8)) * 11); } else if (d.name === 'hop') { o = { pose: 'jump', mood: 'happy' }; Y -= Math.round(Math.sin(d.t / d.d * Math.PI) * 13); } else if (d.name === 'wave') o = { pose: d.t * 3.4 % 1 > .5 ? 'wave' : 'wave2', mood: 'happy' }; else if (d.name === 'sad') o = { mood: 'sad', bob: t % 1.6 > .8 }; }
-    else if (S.run.start > today() && !tryOn) o.mood = 'ok';
-    const w = this.walk; if (w) { w.t += dt; const k = Math.min(1, w.t / .85); o = { pose: runner(w.t * 11), mood: 'happy' }; X += Math.round(w.out ? k * k * (W - cx + 64) : (k * (2 - k) - 1) * (cx + 64)); if (k === 1 && !w.hold) { if (w.out) { w.hold = true; wipe(() => { w.cb(); w.out = w.hold = false; w.t = 0; }); } else { this.walk = null; this.do('hop', .5); } } }
-    x.drawImage(frame(o), X, Y);
+    const { x, W, fy, cx, room } = this; if (!x) return; this.t += dt; const t = this.t;
+    if (Opening.on) return Opening.draw(x, dt, t);
+    if (room) { x.drawImage(room.canvas, 0, 0); this.specks(dt, room.fx, room.flames, 0, W, 0, fy); if (S) { const [o, up] = this.stance(dt); this.put(o, cx, fy - up); } }
+    else if (!S) return Opening.far(x, t, dt);
+    else if (this.trip) this.ride(dt); else this.home(dt);
     this.hearts = this.hearts.filter(h => (h.l -= dt) > 0); for (const h of this.hearts) { h.y -= 24 * dt; x.globalAlpha = Math.min(1, h.l * 3); x.drawImage(h.img, Math.round(h.x + Math.sin(h.l * 6) * 3) - 10, Math.round(h.y) - 10); } x.globalAlpha = 1;
+  },
+  /* standing on a floor, or outside at the foot of the tower */
+  home(dt) {
+    const { x, fy, at: f, stroll: w } = this, { L, TW } = Tower.V, r = f && Tower.room(f);
+    Tower.draw(x, { cam: f, t: this.t, dt, open: f && { i: f, f, a: 0, b: 1 }, actors: () => {
+      if (f) this.specks(dt, FX[stageAt(f)], r.flames.map(([a, b]) => [L - PAD + a, fy - FEET + b]), L + WALL, L + TW - WALL, fy - FEET + 6, fy, .5);
+      if (w) { w.t += dt; const k = Math.min(1, w.t / w.d), X = lerp(-40, this.px(0), k); shadow(x, X, fy); this.put(k < 1 ? { pose: 'walk' + (1 + Math.floor(w.t * 5.6) % 4) } : { pose: 'hips' }, X, fy); const n = Math.floor(w.t * 2.8); if (k < 1 && n !== w.n) { w.n = n; Snd.play('step'); } if (w.t > w.d + .9 && !w.over) { w.over = true; w.cb?.(); } return; }
+      const [o, up] = this.stance(dt); if (S.run.start > today() && !tryOn && !this.doing) o.mood = 'ok'; shadow(x, this.px(), fy); this.put(o, this.px(), fy - up);
+    } });
+  },
+  /* between floors: out by the stairs (or in through the front door), up the outside, in by the stairs */
+  ride(dt) {
+    const { x, cx, fy, trip: T } = this, { L, TW } = Tower.V, { from, to, n, out, lift, into } = T, t = T.t += dt, inside = f => { x.save(); x.beginPath(); x.rect(L + WALL, 0, TW - WALL * 2, fy + 30); x.clip(); f(); x.restore(); };
+    const o = { t: this.t, dt, real: i => i <= from ? i : i >= from + n ? to + i - from - n : from + Math.round((i - from) * (to - from) / n) }, run = { pose: runner(t * 11), mood: 'happy' };
+    if (t < out) {
+      const k = t / out; o.cam = o.sky = from; if (from) { o.open = { i: from, f: from, a: clamp((k - .76) / .24), b: 1 }; o.actors = () => k < .8 && inside(() => { const X = cx + Math.pow(k / .76, 1.5) * (TW / 2 + 26); shadow(x, X, fy); this.put(run, X, fy - Math.max(0, X - L - TW + 46) * .8); }); }
+      else { o.ajar = k > .12; o.actors = () => { const k2 = clamp((k - .12) / .55), X = lerp(this.px(0), cx + DOOR.dx + 15, k2), gone = clamp((k - .68) / .26); shadow(x, X, fy - gone * 5); x.globalAlpha = Math.ceil((1 - gone) * 5) / 5; this.put(k < .12 ? {} : run, X, fy - gone * 7); x.globalAlpha = 1; }; }
+    } else if (t < out + lift) {
+      const e = (t - out) / lift, k = e < .5 ? 2 * e * e : 1 - (2 - 2 * e) ** 2 / 2, f = Math.round(from + (to - from) * k); o.cam = from + n * k; o.sky = from + (to - from) * k; o.ajar = !from; const m = Math.round(o.cam); if (m !== T.tick) { if (stageAt(f) !== stageAt(T.last ?? from)) Snd.play('sky', [0, 2, 4, 7, 9, 12, 16][stageAt(f)]); else Snd.play('tick', Math.min(14, m - from)); T.tick = m; T.last = f; $('#floor').textContent = 'Floor ' + f.toLocaleString(); $('#place').textContent = where(f); }
+    } else {
+      const k = Math.min(1, (t - out - lift) / into), e = 1 - (1 - k) ** 2; o.cam = from + n; o.sky = to; o.open = { i: from + n, f: to, a: 0, b: clamp(k / .34) }; o.actors = () => inside(() => { const X = cx - (1 - e) * (TW / 2 + 40); shadow(x, X, fy); this.put(run, X, fy); });
+      if (k === 1) { this.at = to; this.trip = null; game.classList.remove('ride'); this.do('hop', .5); T.cb(); }
+    }
+    Tower.draw(x, o);
   }
 };
-let lastT = 0; const tick = t => { requestAnimationFrame(tick); if (document.hidden || !cab.hidden || t - lastT < 45) return; const dt = Math.min(.12, (t - lastT) / 1000); lastT = t; if (!pop.open || pop.classList.contains('quiet')) scene.draw(dt); };
+let lastT = 0; const tick = t => { requestAnimationFrame(tick); if (document.hidden || !cab.hidden || t - lastT < (Opening.on || scene.trip || scene.stroll ? 15 : 45)) return; const dt = Math.min(.12, (t - lastT) / 1000); lastT = t; if (!pop.open || pop.classList.contains('quiet')) scene.draw(dt); };
 let wipes = 0;
 function wipe(mid) { // closes, runs mid while nothing shows, then opens
   if (calm) return mid(); const w = $('#wipe'), n = ++wipes; w.className = 'in';
@@ -68,13 +109,15 @@ function wipe(mid) { // closes, runs mid while nothing shows, then opens
 
 /* ---------- small talk ---------- */
 const SAY = {
-  start: ['This is the bottom, so the only way is up. Did we stay clean today?'],
-  ready: ["The door's right there. Did we stay clean today?", 'I packed snacks. One more floor?', "Say the word and I'll kick this door in.", 'Same deal as yesterday. One day, one floor. Did we do it?'],
-  boss: ["Behind this door: {boss}. I'm not scared. You're scared.", 'I can hear {boss} snoring in there. Clean today?'],
-  many: ["You're back! I kept the torch lit. Clean this whole time?"],
-  done: ['Floor {f}, done. The next door opens at midnight.', 'Nothing left on the list today except not doing it.', "I'm going to stand here looking brave until midnight.", "Want to play something? I'm unreasonably good at Loot Rain."],
+  start: ["That's a lot of tower. We only need the next floor. Did we stay clean today?", "The door's rotten, the walls are worse, and I love it. Did we stay clean today?"],
+  again: ["Same door, same moss. We know these stairs now. Did we stay clean today?", 'Every floor we climbed still counts. Did we stay clean today?'],
+  ready: ["The stairs are right there. Did we stay clean today?", 'I packed snacks. One more floor?', "Say the word and I'm up those stairs.", 'Same deal as yesterday. One day, one floor. Did we do it?'],
+  boss: ["{boss} is on the next floor. I'm not scared. You're scared.", 'I can hear {boss} snoring up there. Clean today?'],
+  many: ["You're back! I kept a light on. Clean this whole time?"],
+  done: ['Floor {f}, done. The stairs open again at midnight.', 'Nothing left on the list today except not doing it.', "I'm going to stand here looking brave until midnight.", "Want to play something? I'm unreasonably good at Loot Rain."],
   rest: ["Breather today. We climb again tomorrow, and now we know the way."],
-  pet: ['Hey! I just did my hair.', 'That tickles.', 'Do I look taller today?', 'Again.', 'Excellent boop technique.', "I'm a professional adventurer, you know.", 'You came all the way here to do that? Worth it.']
+  pet: ['Hey! I just did my hair.', 'That tickles.', 'Do I look taller today?', 'Again.', 'Excellent boop technique.', "I'm a professional adventurer, you know.", 'You came all the way here to do that? Worth it.'],
+  sky: [["It's dark in here, but we have a torch.", 'No windows down here. They start at floor 15.', 'Loud out there. Dry in here, mostly.'], ['Look, a window!', 'Everything is pink. I feel like I could run up the rest.'], ["It's all a bit grey up here. We climb anyway.", 'Same grey again. One floor at a time is still the deal.'], ['You can see for miles from up here.', 'I could get used to this much light.'], ['Warm stone, big windows. We earned this one.', "Remember the ground floor? I don't miss the puddles."], ['The sky does tricks at night up here.', "Cold air, clear head. That's the good stuff."], ['I can see the edge of the world from here.', 'Still no top. Good.']]
 };
 let typing = 0;
 function say(text, instant) {
@@ -83,7 +126,7 @@ function say(text, instant) {
   set(calm || instant ? text.length : 0); if (box.offsetHeight !== h) scene.layout(); if (calm || instant) return box.classList.add('end');
   let i = 0; typing = setInterval(() => { set(i += 2); if (i >= text.length) { clearInterval(typing); box.classList.add('end'); } }, 34);
 }
-const mood = () => { const n = pending(); return say(any(S.run.start > today() ? SAY.rest : n > 1 ? SAY.many : n ? S.run.floor === 0 ? SAY.start : bossAt(S.run.floor + 1) ? SAY.boss : SAY.ready : SAY.done)); };
+const mood = () => { const n = pending(), f = S.run.floor; return say(any(S.run.start > today() ? SAY.rest : n > 1 ? SAY.many : n ? f === 0 ? S.run.n > 1 ? SAY.again : SAY.start : bossAt(f + 1) ? SAY.boss : SAY.ready : [...SAY.done, ...f ? SAY.sky[stageAt(f)] : []])); };
 function toast(html) { const p = document.createElement('p'); p.innerHTML = html; $('#toasts').append(p); setTimeout(() => p.remove(), 2600); }
 
 /* ---------- top bar, home, dock ---------- */
@@ -95,7 +138,7 @@ function hud() {
 }
 function home() {
   const r = S.run, n = pending(), nb = nextBoss(r.floor), a = lastBoss(r.floor), len = nb - a, got = r.floor - a, rest = r.start > today();
-  $('#floor').textContent = r.floor ? 'Floor ' + r.floor.toLocaleString() : 'Ground floor'; $('#place').textContent = roomFor(r.floor).name; $('#who').textContent = S.name || 'Fella';
+  $('#floor').textContent = r.floor ? 'Floor ' + r.floor.toLocaleString() : 'Ground floor'; $('#place').textContent = where(r.floor); $('#who').textContent = S.name || 'Fella';
   $('#cells').innerHTML = (len <= 7 ? Array.from({ length: len }, (_, i) => `<i class="${i < got ? 'on' : ''}"></i>`).join('') : `<i class="long" style="--w:${got / len * 100}%"></i>`) + img('skull', 28);
   $('#next').textContent = nb - r.floor === 1 && n ? `Boss floor: ${bossAt(nb)[1]}` : `Boss in ${plural(nb - r.floor, 'floor')}`;
   const count = {}; for (const b of r.boons) count[b] = (count[b] || 0) + 1;
@@ -109,16 +152,16 @@ function dock() {
   const at = game.dataset.at, fresh_ = Object.values(OUTFITS).some(o => inPool(o) && o.day > (S.fitSeen || 0) && o.day <= S.peak);
   $('#dock').innerHTML = PLACES.map(([id, name, ic]) => `<button data-go="${id}"${at === id ? ' aria-current="page"' : ''}>${img(ic, 36)}<span>${name}</span>${id === 'outfits' && fresh_ && at !== id ? '<i></i><span class="sr">New outfits</span>' : ''}</button>`).join('');
 }
-function render() { if (!S) return; hud(); home(); dock(); if (!win.hidden) WINS[game.dataset.at]?.(); scene.layout(); }
+function render() { if (!S) return; if (!scene.trip && !scene.stroll) scene.at = S.run.floor; hud(); home(); dock(); if (!win.hidden) WINS[game.dataset.at]?.(); scene.layout(); }
 
 let heading = 'home'; // where we are going, which is ahead of dataset.at while the wipe is shut
-const nav = at => { go(at); try { if (location.hash.slice(1) !== at) location.hash = at; } catch { /* some viewers don't allow it */ } };
+const nav = at => { if (scene.trip || reel) return; go(at); try { if (location.hash.slice(1) !== at) location.hash = at; } catch { /* some viewers don't allow it */ } };
 function go(at, quiet) {
   if (!S || !WINS[at] && at !== 'home') at = 'home'; heading = at; if (game.dataset.at === at || quiet) { wipes++; $('#wipe').className = ''; return show(at); }
   Snd.play('move'); for (const b of $('#dock').children) b.toggleAttribute('data-on', b.dataset.go === at); $('#dock').querySelector('[aria-current]')?.removeAttribute('aria-current'); wipe(() => show(at));
 }
 function show(at) {
-  if (!S) return; tryOn = null; picked = null; game.dataset.at = at; intro.hidden = true; $('#home').hidden = at !== 'home'; win.hidden = at === 'home'; $('#hud').hidden = $('#dock').hidden = false; act.hidden = true; $('#demo').hidden = !demo; game.classList.toggle('demo', demo);
+  if (!S) return; tryOn = null; picked = null; if (at !== 'home') scene.settle(); game.dataset.at = at; intro.hidden = true; $('#home').hidden = at !== 'home'; win.hidden = at === 'home'; $('#hud').hidden = $('#dock').hidden = false; act.hidden = true; $('#demo').hidden = !demo; game.classList.toggle('demo', demo);
   if (at === 'outfits') S.fitSeen = S.peak; render(); if (at === 'home') mood(); else wb.scrollTop = 0;
 }
 
@@ -155,6 +198,7 @@ const WINS = {
     const perks = [['xp', p.xp], ['coin', p.coin], ['flat', p.flat], ['crit', p.crit], ['boss', p.boss], ['hit', p.hit]].filter(k => k[1]).map(([k, v]) => PERK[k](v));
     keepScroll(`<ul class="stats"><li><b>${S.total.toLocaleString()}</b>clean ${S.total === 1 ? 'day' : 'days'} in all</li><li><b>${S.best.toLocaleString()}</b>${S.best === 1 ? 'floor' : 'floors'}, best run</li><li><b>${S.crav.n.toLocaleString()}</b>${S.crav.n === 1 ? 'craving' : 'cravings'} beaten</li><li>${S.cost ? `<b>${esc(S.cur)}${Math.round(S.cost * S.total).toLocaleString()}</b>not spent` : `<b>${S.own.length}</b>power-ups owned`}</li></ul>
       <h3>Run ${r.n}</h3><p>${r.start > today() ? 'Starts tomorrow.' : `Day 1 was ${dshow(r.start)}.`} ${r.boons.length ? 'Boons last until this run ends.' : 'Beat a boss to pick your first boon.'}</p>${r.boons.length ? `<ul class="list">${r.boons.map(b => `<li>${img(BOONS[b].icon, 34)}<span><b>${BOONS[b].name}</b><br>${BOONS[b].text}</span></li>`).join('')}</ul>` : ''}
+      <h3>The tower</h3><p>${STAGES[stageAt(r.floor)].name}: ${STAGES[stageAt(r.floor)].doc.toLowerCase()}, ${STAGES[stageAt(r.floor)].when.toLowerCase()}.</p><div class="row left"><button class="btn sm teal" data-map>Tower map</button><button class="btn sm dull" data-film>Watch the opening</button></div>
       <h3>Your power</h3><p>${perks.join('. ')}.</p>
       <h3>Every run</h3><ul class="runs">${bar(r.n, r.floor, 1)}${runs.map(x => bar(x.n, x.floors)).join('')}</ul>
       <h3>If you need a person</h3><p>Withdrawal, a bad night, or just talking it through.</p><button class="btn sm blue" data-help>Show help lines</button>
@@ -219,10 +263,37 @@ async function picks() {
 }
 let busy = false;
 async function claim() {
-  if (busy) return; const n = pending(); if (!n) return; busy = true; const r = climb(n); save();
+  if (busy || scene.trip) return; const n = pending(); if (!n) return; busy = true; const from = S.run.floor, r = climb(n); save(); scene.ready(from, S.run.floor);
   try { if (r.bosses.length) await bossCard(r.bosses[r.bosses.length - 1], r); await lootCard(r); if (r.level.to.L > r.level.from.L) await levelCard(r.level); if (r.outfits.length) await outfitCard(r.outfits.slice(-2)); await picks(); } finally { busy = false; shut(); }
-  $('#purse').classList.add('jig'); setTimeout(() => $('#purse').classList.remove('jig'), 700); hud(); scene.next(() => { render(); mood(); });
+  $('#purse').classList.add('jig'); setTimeout(() => $('#purse').classList.remove('jig'), 700); hud(); const to = S.run.floor, a = stageAt(from), b = stageAt(to);
+  busy = true; scene.rise(from, to, async () => { render(); mood(); if (a !== b || !from && S.run.n === 1) { await skyCard(b, a); shut(); } busy = false; });
 }
+
+/* ---------- the seven skies ---------- */
+/* a slice of one sky with the tower in it. up: how far above the bottom of that sky to look */
+const LOOK = [0, 14, 236, 8, 56, 0, 236];
+function vista(i, W, H, k = .42, up = LOOK[i]) {
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), g = new Pix(W, Math.max(H + up, 470)), h = g.h, yy = v => h - v, y0 = h - up - H, cx = W / 2, e = Math.max(30, (W - Tower.tw * k) / 2); gradient(g, 0, h, SKIES[i].stops); SIGHTS[i](g, yy, e); x.drawImage(g.canvas(), 0, -y0);
+  if (i < 6) for (let j = 0; j < 2 + H / 130; j++) { const q = Sky.sheet(i)[2 + j % 2]; x.drawImage(q, Math.round((j & 1 ? .8 : .16) * W + (hash(j, i) - .5) * 30 - q.width / 2), Math.round(H * (.12 + .27 * j % .8))); }
+  if (i === 5) { const V = Sky.V; Sky.V = { ...V, W }; x.save(); Sky.aurora(x, v => H * .42 - (v - Sky.base(5) - 222), 9); x.restore(); Sky.V = V; }
+  const w = (Tower.tw + PAD * 2) * k, f = FH * k, a = STAGES[i].from; let b = H; if (!i) { const l = land(W, 150); x.drawImage(l, 0, H - 26 - LAND); const m = Tower.foot(); x.imageSmoothingQuality = 'high'; b = H - 12 - (FEET - 9) * k; x.drawImage(m, cx - m.width * k / 2, b, m.width * k, m.height * k); }
+  x.imageSmoothingQuality = 'high'; for (let n = 1; b > 0; n++) { b -= f; x.drawImage(Tower.wall(a + n), cx - w / 2, b, w, f + .6); } if (i) Sky.roll(x, Sky.strip(i)[1], H - 34, i * 60, W); return c;
+}
+async function skyCard(i, was) {
+  const s = STAGES[i], past = STAGES.slice(was, i); await card(`${RAYS}<div class="card"><p class="sub">${i ? 'New sky' : 'The first sky'}</p><h2>${s.name}</h2><canvas class="vista"></canvas><p class="doc"><b>${s.doc}</b><span>${s.when}</span></p><p class="tell">${s.feel} ${s.tip}</p>${past.length > 1 ? `<p class="sub">You came up through ${past.map(p => p.name.replace('The ', 'the ')).join(', ').replace(/, ([^,]*)$/, ' and $1')}.</p>` : ''}<button class="btn big gold" data-v="ok" data-esc>${i ? 'Keep climbing' : 'One floor at a time'}</button></div>`, 'sky', p => {
+    const c = p.querySelector('.vista'), v = vista(i, 236, 128); c.width = 236; c.height = 128; c.getContext('2d').drawImage(v, 0, 0); pop.style.setProperty('--sky', SKIES[i].stops.map(([k, q]) => `color-mix(in srgb, ${q} 62%, #1b0e1a) ${Math.round(k * 100)}%`).join(', ')); Snd.play('boon'); party.burst(70, { y: .34 });
+  });
+}
+/* the whole tower as one tall picture, top of the known sky first */
+async function towerMap() {
+  if (busy || scene.trip) return; const f = S.run.floor, now = stageAt(f), end = i => STAGES[i + 1]?.from - 1 || Math.max(3650, f), part = (q, i) => clamp((q - STAGES[i].from) / (end(i) - STAGES[i].from));
+  const v = await card(`<div class="card map"><h2>The tower</h2><p>${f ? `You are on floor ${f.toLocaleString()}, ${height(f)}.` : 'You are at the foot of it.'}${S.best > f ? ` Your best is floor ${S.best.toLocaleString()}.` : ''}</p><ol>${STAGES.map((s, i) => `<li class="${i === now ? 'now' : i < now ? 'past' : ''}"><div class="pic"><canvas></canvas>${i === now ? `<i class="me" style="--y:${part(f, i)}"><canvas width="34" height="34"></canvas></i>` : ''}${S.best > f && stageAt(S.best) === i ? `<img class="best" style="--y:${part(S.best, i)}" src="${icon('flag')}" alt="" title="Your best floor">` : ''}${BOSSES.filter(b => stageAt(b[0]) === i).map(b => `<img class="${b[0] <= f ? 'won' : ''}" style="--y:${part(b[0], i)}" src="${icon('skull')}" alt="" title="Boss on floor ${b[0]}">`).join('')}</div><div><h3>${s.name}</h3><p class="doc"><b>${s.doc}</b><span>${s.when}</span></p><p>${s.feel}</p><p class="dim">${s.tip}</p>${demo && i !== now ? `<button class="btn sm teal" data-v="${i}">Visit in the demo</button>` : ''}</div></li>`).reverse().join('')}</ol><p class="dim">These are rough guides, and people move at their own pace. The early stages follow the recovery roadmap used in the Matrix treatment programme. The later ones use researchers' terms for long-term remission.</p><div class="step"><button class="btn gold" data-v="ok" data-esc>Back to the climb</button></div></div>`, 'quiet', p => {
+    const k = 4 / 3; p.querySelectorAll('li').forEach((li, n) => { const i = 6 - n, c = li.querySelector('.pic > canvas'), v = vista(i, Math.round(c.clientWidth / k), Math.ceil(li.clientHeight / k), .32, 0); c.width = v.width; c.height = v.height; c.getContext('2d').drawImage(v, 0, 0); });
+    p.querySelector('.me canvas').getContext('2d').drawImage(frame({}, { ...me(), wear: S.wear, outfit: S.outfit }), -39, -25); const li = p.querySelector('.now'); popin.scrollTop = Math.max(0, li.offsetTop + li.offsetHeight / 2 - popin.clientHeight / 2);
+  }); shut(); if (demo && STAGES[v]) visit(+v);
+}
+/* demo save only: stand a couple of floors into another sky, with the next floor ready to claim */
+function visit(i) { const f = i && STAGES[i].from + 2; S.run = { ...S.run, start: today() - f, floor: f, beat: BOSSES.filter(b => b[0] <= f).length }; S.total = S.peak = S.best = Math.max(S.peak, f); S.picks = []; Snd.play('sky', i * 2); go('home'); if (game.dataset.at === 'home') wipe(() => show('home')); }
 async function buy(id) {
   const p = priceOf(id), it = ITEMS[id]; if (S.coins < p || S.own.includes(id)) return Snd.play('no'); S.buys = { day: today(), ids: [...(S.buys.day === today() ? S.buys.ids : []), id] }; S.coins -= p; S.own.push(id); S.wear = { ...S.wear, [it.slot]: id }; tryOn = null; save(); render();
   await card(`${RAYS}<div class="card"><canvas class="fella"></canvas><h2>${it.name}!</h2><p class="sub">${perkText(it)}, starting now.</p><button class="btn big gold" data-v="ok" data-esc>Looking good</button></div>`, 'wear', q => { alive(q.querySelector('.fella'), CHEER, 260); Snd.play('buy'); setTimeout(() => Snd.play('boon'), 240); party.burst(90, { y: .35 }); }); shut(); scene.do('cheer', 1.2); render();
@@ -278,9 +349,9 @@ function begin(d) { D = d || { ...fresh(), step: 1, day: dstr(today()) }; game.d
 const DL = (o = {}) => ({ g: D.g, skin: D.skin, hair: D.hair, style: D.style, outfit: D.outfit, wear: {}, ...o });
 const HE = { g: 'm', skin: SKINS[1], hair: DYES[1], style: 'tuft', outfit: 'tee_m', wear: {} }, SHE = { g: 'f', skin: SKINS[2], hair: DYES[2], style: 'pony', outfit: 'tee_f', wear: {} };
 function make() {
-  const st = D.step; intro.scrollTop = 0;
+  const st = D.step; intro.scrollTop = 0; intro.dataset.step = st;
   if (st === 1) {
-    intro.innerHTML = `<div><h1 class="logo">One more<br>day</h1><h2>Choose your fella</h2><div class="duo"><button class="pickme" data-g="m"><canvas></canvas>Male</button><button class="pickme" data-g="f"><canvas></canvas>Female</button></div><button class="link" data-trial>Look around in a demo save first</button></div>`;
+    intro.innerHTML = `<div><h1 class="logo">One more<br>day</h1><p class="lead">There is a tower. One clean day climbs one floor.</p><h2>Choose your fella</h2><div class="duo"><button class="pickme" data-g="m"><canvas></canvas>Male</button><button class="pickme" data-g="f"><canvas></canvas>Female</button></div><button class="link" data-trial>Look around in a demo save first</button></div>`;
     intro.querySelectorAll('.pickme canvas').forEach((c, i) => alive(c, IDLE, 560, i ? SHE : HE, { w: 72, h: 164, tall: .4 }));
   } else if (st === 2) {
     const rows = [['m', 'Male', 'Hoodies, armour, a tuxedo', ['hoodie', 'knight', 'tux']], ['f', 'Female', 'Dresses, plate, a biker jacket', ['polka', 'valkyrie', 'biker']], ['b', 'Both', 'Everything goes in rotation', ['wizard', 'witch', 'astro']]];
@@ -290,9 +361,9 @@ function make() {
     intro.innerHTML = `<div><h2>Make them yours</h2><canvas class="fella"></canvas><div class="panel"><label>Name<input id="nm" maxlength="14" autocomplete="off" placeholder="Pip" value="${esc(D.name)}"></label><div class="field">Skin<div class="sw">${SKINS.map((c, i) => `<button data-skin="${c}" style="--k:${c}" aria-pressed="${D.skin === c}" aria-label="Skin ${i + 1}"></button>`).join('')}</div></div><div class="field"><div class="row"><button class="btn sm dull" data-style="-1" aria-label="Previous hair style">Back</button><span style="text-align:center">Hair: ${HAIR[D.style].name}</span><button class="btn sm dull" data-style="1" aria-label="Next hair style">Next</button></div><div class="sw" style="margin-top:12px">${DYES.map((c, i) => `<button data-dye="${c}" style="--k:${c}" aria-pressed="${D.hair === c}" aria-label="Hair colour ${i + 1}"></button>`).join('')}</div></div></div><div class="step"><button class="btn dull" data-step="2">Back</button><button class="btn gold" data-step="4">Next</button></div></div>`;
     alive(intro.querySelector('.fella'), IDLE, 520, DL(), { w: 76, h: 168, tall: .3 }); intro.querySelector('#nm').oninput = e => D.name = e.target.value;
   } else {
-    intro.innerHTML = `<form><h2>Set up your run</h2><p class="lead">Every clean day, ${esc(D.name.trim() || 'Pip')} climbs one floor.</p><div class="panel">${subField()}<div id="note"></div><label>First clean day<input id="d1" type="date" max="${dstr(today())}" value="${D.day}"></label><p class="dim" id="dn" style="margin-top:-8px"></p>${costField()}</div><div class="step"><button class="btn dull" type="button" data-step="3">Back</button><button class="btn gold">Enter the tower</button></div></form>`;
+    intro.innerHTML = `<form><h2>Set up your run</h2><p class="lead">Every clean day, ${esc(D.name.trim() || 'Pip')} climbs one floor of the tower.</p><div class="panel">${subField()}<div id="note"></div><label>First clean day<input id="d1" type="date" max="${dstr(today())}" value="${D.day}"></label><p class="dim" id="dn" style="margin-top:-8px"></p>${costField()}</div><div class="step"><button class="btn dull" type="button" data-step="3">Back</button><button class="btn gold">Start the climb</button></div></form>`;
     const f = intro.querySelector('form'), sync = () => { D.sub = $('#sub').value; D.day = $('#d1').value; D.cost = +$('#cost').value || 0; D.cur = $('#cur').value; $('#note').innerHTML = NOTES[D.sub] ? `<p class="note">${NOTES[D.sub]}</p>` : ''; const n = today() - dparse(D.day) + 1; $('#dn').textContent = !(n >= 1) ? 'Pick today or an earlier date.' : n > 1 ? `That's ${n.toLocaleString()} days already. You'll be paid for all of them.` : 'Already a few days in? Set the date back and every day counts.'; return n >= 1 && n < 36500; }; f.oninput = sync; sync();
-    f.onsubmit = e => { e.preventDefault(); if (!sync()) return Snd.play('no'); const { step, day, ...rest } = D; S = { ...rest, name: D.name.trim() || 'Pip', run: { n: 1, start: dparse(D.day), floor: 0, boons: [], beat: 0 } }; D = null; if (!demo) save(); Snd.play('clear'); wipe(() => { show('home'); scene.do('wave', 2); }); };
+    f.onsubmit = e => { e.preventDefault(); if (!sync()) return Snd.play('no'); const { step, day, ...rest } = D; S = { ...rest, name: D.name.trim() || 'Pip', run: { n: 1, start: dparse(D.day), floor: 0, boons: [], beat: 0 } }; D = null; if (!demo) save(); Snd.play('clear'); film(); };
   }
 }
 intro.addEventListener('click', e => {
@@ -302,6 +373,17 @@ intro.addEventListener('click', e => {
   else if (d.step) { D.step = +d.step; Snd.play('tap'); make(); } else if (d.skin) { D.skin = d.skin; redo(); } else if (d.dye) { D.hair = d.dye; redo(); } else if (d.style) { const l = HAIR_FOR[D.g]; D.style = l[(l.indexOf(D.style) + +d.style + l.length) % l.length]; redo(); } else if ('trial' in d) startDemo();
 });
 const redo = () => { const y = intro.scrollTop; Snd.play('tap'); make(); intro.scrollTop = y; };
+
+/* the opening: the road, the look up, the walk to the door. Then the screen fills in around him */
+let reel = null; // set while it runs. Calling it ends the opening at once
+function film(again) {
+  if (busy || reel) return; busy = true; clearInterval(typing); let leaving = false;
+  const off = () => { reel = null; busy = false; Opening.stop(); scene.stroll = null; $('#cine').hidden = true; game.classList.remove('cine'); }, reveal = () => { if (!reel) return; off(); scene.settle(); render(); mood(); scene.do('wave', 1.8); setTimeout(() => { if (document.activeElement === document.body) $('#go').focus({ preventScroll: true }); }, 300); };
+  const home = then => { if (leaving) return; leaving = true; wipe(() => { if (!reel) return; Opening.stop(); try { show('home'); then(); } catch (e) { reveal(); throw e; } }); }, done = () => again && S.run.floor ? wipe(reveal) : reveal(); reel = off;
+  $('#skip').onclick = () => { if (Opening.on) home(reveal); else if (scene.stroll && !scene.stroll.over) { scene.stroll.over = true; done(); } };
+  const roll = () => { if (!reel) return; intro.hidden = win.hidden = true; Opening.play(today() - S.run.start + 1, () => home(calm ? reveal : () => scene.arrive(done))); scene.layout(); }; again ? wipe(roll) : roll();
+}
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#cine').hidden) $('#skip').click(); });
 
 /* ---------- demo save: later floors without waiting for them ---------- */
 let kept = null;
@@ -325,13 +407,13 @@ document.addEventListener('click', e => {
   else if ('shuffle' in d) { S.shuffle = !S.shuffle; S.shufDay = 0; shuffle(); Snd.play('tap'); save(); render(); refocus('[data-shuffle]'); }
   else if (d.body) { S.g = d.body; Snd.play('ok'); save(); render(); refocus(`[data-body="${d.body}"]`); } else if (d.skin) { S.skin = d.skin; Snd.play('tap'); save(); render(); refocus(`[data-skin="${d.skin}"]`); } else if (d.dye) { S.hair = d.dye; Snd.play('tap'); save(); render(); refocus(`[data-dye="${d.dye}"]`); }
   else if (d.style) { const l = HAIR_FOR[S.g]; S.style = l[(l.indexOf(S.style) + +d.style + l.length) % l.length]; Snd.play('tap'); save(); render(); refocus(`[data-style="${d.style}"]`); }
-  else if (d.play) play(d.play); else if ('help' in d) help(); else if ('edit' in d) edit(); else if ('trial' in d) startDemo(); else if ('reset' in d) wipeSave();
+  else if (d.play) play(d.play); else if ('help' in d) help(); else if ('edit' in d) edit(); else if ('trial' in d) startDemo(); else if ('reset' in d) wipeSave(); else if ('map' in d || b.id === 'map') towerMap(); else if ('film' in d) film(1);
   else if (d.demo) { if (d.demo === 'exit') leaveDemo(); else if (d.demo === 'coins') { S.coins += 500; Snd.play('coin'); render(); } else { skew += +d.demo; Snd.play('ok'); shuffle(); game.dataset.at === 'home' ? go('home', true) : render(); } }
 });
 const refocus = s => win.querySelector(s)?.focus({ preventScroll: true });
 wb.addEventListener('input', e => { if (e.target.id === 'rename') { S.name = e.target.value.trim() || 'Pip'; save(); } });
 function shuffle() { if (!S?.shuffle || S.shufDay === today()) return; const l = Object.values(OUTFITS).filter(o => outfitOpen(o) && inPool(o)); S.shufDay = today(); S.outfit = l[Math.floor(hash(today(), 7) * l.length)].id; save(); }
-addEventListener('hashchange', () => { const at = location.hash.slice(1) || 'home'; if (S && at !== heading) go(at); });
+addEventListener('hashchange', () => { const at = location.hash.slice(1) || 'home'; if (S && at !== heading && !scene.trip && !reel) go(at); });
 addEventListener('resize', () => S ? render() : scene.layout()); document.fonts?.ready.then(() => S ? render() : scene.layout());
 let lastDay = dnum(); setInterval(() => { if (!S || document.hidden || pop.open || !cab.hidden) return; if (dnum() !== lastDay) { lastDay = dnum(); shuffle(); render(); if (game.dataset.at === 'home') mood(); } else if (game.dataset.at === 'home') home(); }, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S && !pop.open && cab.hidden) { shuffle(); render(); } });
@@ -340,7 +422,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S 
 const adopt = s => { const f = fresh(); S = { ...f, ...s, run: { ...f.run, ...s.run }, crav: { ...f.crav, ...s.crav }, play: { ...f.play, ...s.play }, buys: { ...f.buys, ...s.buys } }; if (!OUTFITS[S.outfit]) S.outfit = 'tee_' + S.g; if (!HAIR[S.style]) S.style = 'tuft'; };
 let prepared = false;
 function prep() { if (prepared) return; prepared = true; const q = Object.keys(ITEMS), f = () => { if (document.hidden || pop.open || !cab.hidden) return setTimeout(f, 900); const id = q.shift(); if (id) { itemImg(id); setTimeout(f, 50); } }; setTimeout(f, 1500); }
-function start(hot) { prep(); shuffle(); go(hot?.at || location.hash.slice(1) || 'home', true); if (S.picks.length && !busy) { busy = true; picks().finally(() => { busy = false; shut(); render(); }); } }
+function start(hot) { reel?.(); prep(); shuffle(); go(hot?.at || location.hash.slice(1) || 'home', true); if (S.picks.length && !busy) { busy = true; picks().finally(() => { busy = false; shut(); render(); }); } }
 function boot(hot) {
   requestAnimationFrame(tick); const mine = Save.local();
   if (mine?.run && !mine.empty) { adopt(mine); start(hot); } else if (hot?.D) begin(hot.D); else { intro.hidden = false; game.dataset.at = 'intro'; $('#home').hidden = $('#hud').hidden = $('#dock').hidden = true; intro.innerHTML = '<div><h1 class="logo">One more<br>day</h1><p class="lead">Loading your save</p></div>'; scene.layout(); }

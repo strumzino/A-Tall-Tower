@@ -16,7 +16,8 @@ const Snd = {
     buy: [[659, 0, .06], [880, .06, .06], [1319, .12, .2]], boon: [[440, 0, .1, 'triangle', .12], [660, .08, .1, 'triangle', .12], [990, .16, .34, 'triangle', .12]],
     pet: [[880, 0, .06, 'triangle', .12, 1200], [1100, .08, .08, 'triangle', .1, 1500]], jump: [[260, 0, .14, 'square', .05, 620]], ouch: [[240, 0, .2, 'sawtooth', .08, 90]],
     inhale: [[180, 0, 3.8, 'triangle', .06, 420]], exhale: [[420, 0, 4.6, 'triangle', .055, 150]], rest: [[392, 0, .3, 'triangle', .08], [330, .26, .3, 'triangle', .08], [262, .52, .6, 'triangle', .08]],
-    step: [[150, 0, .04, 'triangle', .09]]
+    step: [[150, 0, .04, 'triangle', .09]], door: [[92, 0, .5, 'sawtooth', .03, 66], [138, .12, .4, 'sawtooth', .02, 98], [70, .5, .14, 'square', .05, 40]],
+    far: [[73, 0, 5, 'triangle', .07], [110, .6, 4.6, 'triangle', .045], [147, 1.8, 3.6, 'triangle', .035]], sky: [[392, 0, .5, 'triangle', .07], [588, .07, .7, 'triangle', .05]]
   },
   play(name, up = 0) {
     if (!this.on || !this.bank[name]) return;

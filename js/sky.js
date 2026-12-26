@@ -8,7 +8,7 @@ const STAGES = [
     feel: 'Your body is clearing out. Cravings, bad sleep, low energy and a short fuse are all common, and the first days are often the hardest.', tip: 'Water, food, rest, and someone to text. That is a full day here.' },
   { id: 'pink', name: 'The Pink Cloud', doc: 'The honeymoon', from: 15, when: 'Days 15 to 45',
     feel: 'Energy and hope come back, and it can feel like the whole thing is solved.', tip: 'Enjoy it. Keep the habits that got you up here, because the next sky is greyer.' },
-  { id: 'wall', name: 'The Wall', doc: 'The wall', from: 46, when: 'Days 46 to 120',
+  { id: 'wall', name: 'The Long Grey', doc: 'The wall', from: 46, when: 'Days 46 to 120',
     feel: 'Flat moods, foggy thinking and old cravings often turn up again here. It is a known stretch, not a sign that you are failing.', tip: 'Do the boring things on repeat, and tell someone if it gets heavy.' },
   { id: 'clear', name: 'Clear Skies', doc: 'Adjustment', from: 121, when: 'Days 121 to 180',
     feel: 'The fog starts to lift. Moods settle, and the days feel more like your own.', tip: 'Old places and old friends can still pull. Have a plan for them.' },
@@ -92,7 +92,7 @@ const SIGHTS = [
   (g, yy, e) => { const x = g.w - e * .5, y = yy(120), c = hex('#fff6c8'); each(g, 0, 0, g.w, g.h, (X, Y) => { const a = Math.atan2(Y - y, X - x), d = Math.hypot(X - x, Y - y); if (Math.sin(a * 17 + 1) > .35 && d > 36) mix(g, X, Y, c, Math.round(clamp(1 - d / 360) * 5 + dith(X, Y)) / 5 * .34); }); glow(g, x, y, 120, '#fff2b0', .9, 10); disc(g, x, y, 27, '#fffbe2', '#ffe07a'); for (let i = 0; i < 8; i++) mist(g, yy(170 + i * 54), 6, i % 2 ? '#ffe6a6' : '#d86a70', .6, i * 6 + 3); },
   (g, yy, e) => { for (let i = 0; i < g.w * g.h / 900; i++) g.px(hash(i, 51) * g.w, yy(90 + hash(i, 52) * 560), hash(i, 53) > .8 ? '#ffffff' : '#a9c4ff', 90 + hash(i, 54) * 150); const x = e * .46, y = yy(400); glow(g, x, y, 44, '#cfe2ff', .4, 6); const m = hex('#f4f7ff'), n = hex('#c4d2f0'); each(g, x - 13, y - 13, x + 14, y + 14, (X, Y) => { if (Math.hypot(X - x, Y - y) < 12 && Math.hypot(X - x - 6, Y - y + 3) > 11) g.px(X, Y, Y > y + 3 ? n : m); }); peaks(g, yy(20), 88, 74, 5, '#4d6f9f', '#b9cfe6'); peaks(g, yy(0), 58, 52, 12, '#2f4a76', '#86a6cf'); },
   (g, yy, e) => { // the galaxy leans across the whole sky, with the edge of the world below it
-    const A = hex('#ecd4ff'), B = hex('#4a4fd0'), M = hex('#c060c8'); each(g, 0, 0, g.w, g.h, (x, y) => { const d = (x - g.w / 2) * .62 + (y - yy(420)) * .78, n = noise(x / 34 + 3, y / 34) * .55 + noise(x / 13, y / 13 + 7) * .3 + noise(x / 5, y / 5) * .15, k = clamp(1.12 - Math.abs(d + (n - .5) * 120) / 104) * (n * 1.25), q = clamp(Math.round(k * 9 + dith(x, y)) / 9); mix(g, x, y, q < .45 ? B : q < .72 ? M : A, q * .52); });
+    const A = hex('#ecd4ff'), B = hex('#4a4fd0'), M = hex('#c060c8'); each(g, 0, 0, g.w, g.h, (x, y) => { const d = (x - g.w / 2) * .62 + (y - yy(420)) * .78, n = noise(x / 34 + 3, y / 34) * .55 + noise(x / 13, y / 13 + 7) * .3 + noise(x / 5, y / 5) * .15, k = clamp(1.12 - Math.abs(d + (n - .5) * 120) / 104) * (n * 1.25), q = clamp(Math.round(k * clamp(y / 150) * 9 + dith(x, y)) / 9); mix(g, x, y, q < .45 ? B : q < .72 ? M : A, q * .52); });
     for (let i = 0; i < g.w * g.h / 260; i++) { const x = hash(i, 61) * g.w | 0, y = yy(70 + hash(i, 62) * 600) | 0, k = hash(i, 63); g.px(x, y, k > .85 ? '#fff0c0' : k > .7 ? '#bfe0ff' : '#ffffff', 70 + hash(i, 64) * 185); }
     const R = Math.max(420, g.w * 1.1), cy = yy(30) + R, a = hex('#5ce0ff'), b = hex('#0f2a5c'), c = hex('#1d4f8f'); each(g, 0, yy(150) | 0, g.w, g.h, (x, y) => { const d = R - Math.hypot(x - g.w / 2, y - cy); if (d > 0) g.px(x, y, d < 2 ? '#dffaff' : d < 5 + dith(x, y) * 3 ? '#7fe4ff' : noise(x / 17, y / 5) > .58 ? c : b); else mix(g, x, y, a, Math.round(clamp(1 + d / 46) * 6 + dith(x, y)) / 6 * .7); });
     const px = e * .48, py = yy(330); g.ball(px, py, 13, 13, '#ffb06a', { g: .55 }); g.tint((x, y) => Math.hypot(x - px, y - py) < 13 && ((y - py) * 1.1 + (x - px) * .3 | 0) % 5 === 0 ? '#e27a52' : null); for (let i = 0; i < 260; i++) { const t = i / 260 * 6.283, X = px + Math.cos(t) * 23, Y = py + Math.sin(t) * 6 - Math.cos(t) * 5; if (Math.sin(t) > 0 || Math.hypot(X - px, Y - py) > 13) g.px(X, Y, '#ffe2b0').px(X, Y + 1, '#c98f6a'); }
@@ -120,17 +120,19 @@ function land(W, h) {
 
 /* ---------- the moving sky ---------- */
 const Sky = {
-  key: '', tiles: [], pool: [], puffs: [], banks: [], bolt: null, lamp: null, next: 5,
+  key: '', kept: new Map(), tiles: [], pool: [], puffs: [], land: null, banks: [], bolt: null, lamp: null, next: 5,
   /* W, H: the view. fy: the row the fella stands on. top: where the bar at the top ends. edge: open sky each side of the tower */
   fit(V) {
-    const k = [V.W, V.H, V.fy, V.top, V.edge].join(); if (k === this.key) return; this.key = k; this.V = V; this.tiles = []; this.puffs = []; this.span = Math.round(TRAVEL + V.fy - V.top + BANK - 56);
-    this.land = null; this.bolt = null;
+    const k = [V.W, V.H, V.fy, V.top, V.edge].join(); if (k === this.key) return; if (this.key) this.kept.set(this.key, { tiles: this.tiles, puffs: this.puffs, land: this.land }); if (this.kept.size > 3) this.kept.delete(this.kept.keys().next().value);
+    const o = this.kept.get(k) || { tiles: [], puffs: [], land: null }; this.key = k; this.V = V; Object.assign(this, o); this.span = Math.round(TRAVEL + V.fy - V.top + BANK - 56); this.bolt = null;
   },
   base(i) { return i * this.span; },
   /* how high in the painted sky a floor stands, in pixels. Works between floors too, so the camera can glide */
   at(floor) { const i = stageAt(Math.floor(floor + 1e-6)), a = STAGES[i].from, b = STAGES[i + 1]?.from; const p = f => this.base(i) + (i ? 24 : 0) + TRAVEL * (b ? clamp((f - a) / (b - 1 - a)) : 1 - 1 / (1 + (f - a) / 900)); if (!b || floor <= b - 1) return p(floor); return lerp(p(b - 1), this.base(i + 1) + 24, floor - b + 1); },
   tile(i) {
-    if (this.tiles[i]) return this.tiles[i]; const { W, edge } = this.V, h = this.span, g = new Pix(W, h), next = SKIES[i + 1]; gradient(g, 0, h, SKIES[i].stops); SIGHTS[i](g, v => h - v, edge);
+    if (this.tiles[i]) return this.tiles[i]; const { W, edge } = this.V, h = this.span, g = new Pix(W, h), next = SKIES[i + 1];
+    if (i > 6) { const d = hex('#090820'); each(g, 0, 0, W, h, (x, y) => g.px(x, y, d)); for (let j = 0; j < W * h / 420; j++) g.px(hash(j, 91) * W, hash(j, 92) * h, hash(j, 93) > .8 ? '#ffe9b8' : '#dfe6ff', 60 + hash(j, 94) * 180); return this.tiles[i] = g.canvas(); }
+    gradient(g, 0, h, SKIES[i].stops); SIGHTS[i](g, v => h - v, edge);
     if (next) { const c = hex(next.stops[0][1]); each(g, 0, 0, W, 34, (x, y) => mix(g, x, y, c, Math.round((1 - y / 34) * 5 + dith(x, y)) / 5)); }
     return this.tiles[i] = g.canvas();
   },
@@ -143,11 +145,13 @@ const Sky = {
   strip(i) { return this.banks[i] ||= [bank(320, BANK + 16, i + 2, BANKS[i]), bank(280, BANK, i + 12, BANKS[i])]; },
   roll(x, c, y, off, W) { for (let X = -(((off % c.width) + c.width) % c.width); X < W; X += c.width) x.drawImage(c, Math.round(X), Math.round(y)); },
 
+  /* paint one more piece of the skies ahead of time. false: nothing left to do */
+  warm(n = 7) { for (let i = 0; i <= n; i++) { if (!this.tiles[i]) return this.tile(i), true; if (i < 6 && !this.pool[i]) return this.sheet(i), true; if (i > 0 && i < 7 && !this.banks[i]) return this.strip(i), true; } return false; },
+
   /* everything behind the tower. P comes from at(floor) */
   back(x, P, t, dt) {
     const { W, H, fy } = this.V, sp = this.span, Y = v => fy + P - v, lo = Math.floor((P - (H - fy)) / sp), hi = Math.floor((P + fy) / sp);
-    for (let i = Math.min(hi, 6); i >= Math.max(0, lo); i--) x.drawImage(this.tile(i), 0, Math.round(Y(this.base(i) + sp)));
-    if (hi > 6) { x.fillStyle = '#090820'; x.fillRect(0, 0, W, Math.max(0, Math.round(Y(this.base(7))) + 1)); }
+    for (let i = hi; i >= Math.max(0, lo); i--) x.drawImage(this.tile(Math.min(i, 7)), 0, Math.round(Y(this.base(i) + sp)));
     for (let i = Math.max(0, lo); i <= Math.min(6, hi); i++) { if (i === 5) this.aurora(x, Y, t); if (i === 6) this.twinkle(x, Y, t); for (const p of this.clouds(i)) { const y = Math.round(Y(p.y)); if (y > H || y + p.c.height < 0) continue; const w = W + p.c.width; x.drawImage(p.c, Math.round(((p.x + (calm ? 0 : t * p.v)) % w + w) % w) - p.c.width, y); } }
     if (lo <= 0) { if (!calm) this.storm(x, Y, dt); const y = Math.round(Y(HORIZON)) - LAND; if (y < H) x.drawImage(this.land ||= land(W, LAND + HORIZON + TRAVEL + H - fy + 30), 0, y); }
     for (let i = Math.max(1, lo); i <= Math.min(6, hi + 1); i++) { const y = Y(this.base(i)) - 13; if (y < H && y + BANK + 16 > 0) this.roll(x, this.strip(i)[0], y, calm ? 0 : t * 3, W); }

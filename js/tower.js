@@ -251,10 +251,10 @@ const bush = (g, x, b, w, h, sd, R = '#2f4a35') => layerIn(g, q => { for (let i 
 const grass = (g, x, b, n, h, sd, R = '#5d7d42') => { const A = ramp(R); for (let i = 0; i < n; i++) { const X = x + (hash(i, sd) - .5) * n * 1.7, l = h * (.5 + hash(i, sd + 1) * .7), a = (hash(i, sd + 2) - .5) * 1.1; for (let k = 0; k < l; k++) { const t = k / l, u = Math.round(X + a * t * t * l * .7), v = Math.round(b - k); g.put(u, v, A, .3 + t * .42 + (hash(i, sd + 3) - .5) * .16); if (t < .45) g.put(u + 1, v, A, .24 + t * .3); } } };
 /* the clearing. back goes behind the tower, front in front of it. both start `rise` rows above the feet */
 const RISE = 190;
-function yard(W, H, fy, TW) {
-  const h = H - fy + RISE, g = new Pix(W, h), F = new Pix(W, h), cx = W / 2 | 0, f = RISE, hz = f - HORIZON, dx = cx + DOOR.dx, x0 = cx - TW / 2, x1 = cx + TW / 2, S0 = ramp('#8b8a7c'), S1 = ramp('#7d7567'), GR = ramp('#55713f'), G2 = ramp('#49633e'), D = ramp('#4c4136');
+function yard(W, H, fy, TW, cx = W >> 1) {
+  const h = H - fy + RISE, g = new Pix(W, h), F = new Pix(W, h), f = RISE, hz = f - HORIZON, dx = cx + DOOR.dx, x0 = cx - TW / 2, x1 = cx + TW / 2, S0 = ramp('#8b8a7c'), S1 = ramp('#7d7567'), GR = ramp('#55713f'), G2 = ramp('#49633e'), D = ramp('#4c4136');
   /* trees at the edge of the clearing */
-  const open = (W - TW) / 2; for (const [x, t, sd] of [[open * .34, 152, 3], [W - open * .3, 168, 8], ...(open > 120 ? [[open * .72, 120, 13], [W - open * .74, 128, 18]] : [])]) deadTree(g, x, hz + 7, t, sd, '#34343f');
+  for (const [side, w] of [[-1, x0], [1, W - x1]]) { const at = k => side < 0 ? w * k : W - w * k, sd = side < 0 ? 3 : 8; if (w > 24) deadTree(g, at(.34), hz + 7, side < 0 ? 152 : 168, sd, '#34343f'); if (w > 120) deadTree(g, at(.73), hz + 7, 124, sd + 10, '#34343f'); }
   for (let i = 0; i < W / 26 + 2; i++) bush(g, i * 26 + hash(i, 9) * 14 - 8, hz + 6, 17 + hash(i, 10) * 10, 15 + hash(i, 11) * 13, i * 3, i % 3 ? '#2c4634' : '#37503a');
   /* the paving: once a wide terrace, now mostly given back to the grass */
   const row = y => Math.floor(Math.sqrt((y - hz) * 1.7)), sc = y => 1 + (y - hz) / 52, col = (x, y) => Math.floor((x - cx) / sc(y) / 21 + (row(y) & 1) * .5 + 500);
@@ -276,3 +276,37 @@ function yard(W, H, fy, TW) {
   for (let i = 0; i < W / 13 + 2; i++) { const e = Math.abs(i * 13 - W / 2) / (W / 2); grass(F, i * 13 + hash(i, 95) * 9, h + 2, 8, 10 + e * 26 + hash(i, 96) * 14, i + 90, i % 2 ? '#3d5a38' : '#4b6a3b'); }
   PROP.fern(F, { x0: 0 }, cx - 118, f + 6); PROP.fern(F, { x0: 0 }, cx + 104, f + 5); const T = [{ x: cx + TORCH[0], y: f + TORCH[1], r: 172, c: WARM, p: .8 }]; light(g, WET, T); light(F, WET, T); return [g.canvas(), F.canvas()];
 }
+
+/* ---------- a stage as a whole-screen backdrop, for the minigames ---------- */
+const FX = ['ember', 'dust', 'dust', 'dust', 'glint', 'glint', 'glint'];
+function stageRoom(f, W, H, fy, cx) {
+  const si = stageAt(f), g = new Pix(W, H), b = new Pix(W, H), R = furnish(g, { x0: 0, x1: W, y0: 0, hz: fy - 11, fy, cx, W, H, full: 1 }, si, Math.max(1, f)); gradient(b, 0, fy, SKIES[si].stops); b.blit(g);
+  for (let y = fy - 2; y < fy + 6; y++) for (let x = cx - 26; x <= cx + 26; x++) if (((x - cx) / 25) ** 2 + ((y - fy - 1) / 4) ** 2 < 1) b.px(x, y, '#1b0e1a', 90);
+  return { canvas: b.canvas(), flames: R.flames, fx: FX[si] };
+}
+
+/* ---------- the tower on screen ---------- */
+const flame = (x, a, b, t) => { for (let j = 0; j < 13; j++) { const w = (j < 4 ? 2 + j * .7 : 5 - (j - 4) * .52) + Math.sin(t * 13 + j * .9 + a) * .7, o = Math.sin(t * 9 + j * .55 + a) * j * .16; for (const [c, k] of [['#f0542c', 1], ['#ffab2e', .66], ['#fff0a8', .32]]) { const q = Math.round(w * k); if (q > 0 && (k > .5 || j < 7)) { x.fillStyle = c; x.fillRect(Math.round(a + o - q / 2), b + 3 - j, q, 1); } } } };
+const shadow = (x, X, y) => { x.fillStyle = 'rgba(20, 10, 22, .36)'; for (const [j, w] of [[-1, 28], [0, 42], [1, 46], [2, 42], [3, 28]]) x.fillRect(Math.round(X - w / 2), y + j, w, 1); };
+const Tower = {
+  V: null, tw: 0, key: '', walls: {}, rooms: new Map(), feet: [], land: null,
+  /* V: W, H of the view, fy the row feet stand on, cx the middle of the tower, top the row where the bar at the top ends */
+  fit(V) {
+    const TW = clamp(Math.round(V.W * .3) * 2, 168, 236), k = [V.W, V.H, V.fy, V.cx].join(); if (TW !== this.tw) { this.tw = TW; this.walls = {}; this.rooms.clear(); this.feet = []; this.key = ''; }
+    if (k !== this.key) { this.key = k; this.land = null; } this.V = { ...V, TW, L: V.cx - TW / 2 }; Sky.fit({ W: V.W, H: V.H, fy: V.fy, top: V.top, edge: (V.W - TW) / 2 });
+  },
+  wall(f) { const si = stageAt(f), v = f & 1; return this.walls[si * 2 + v] ||= outside(si, this.tw, v).canvas(); },
+  foot(open) { return this.feet[+!!open] ||= foot(this.tw, open).canvas(); },
+  ground() { const { W, H, fy, cx, TW } = this.V; return this.land ||= yard(W, H, fy, TW, cx); },
+  room(f) { let r = this.rooms.get(f); if (!r) { if (this.rooms.size > 3) this.rooms.delete(this.rooms.keys().next().value); this.rooms.set(f, r = cutaway(stageAt(f), this.tw, f)); } return r; },
+  /* cam: the floor in view, fractions while climbing. sky: the floor whose sky shows. real: turns a drawn floor into a real one, for long climbs.
+     open: { i, f, a, b }: floor i is cut open between a and b of its width. ajar: the front door. actors: draws whoever is home */
+  draw(x, { cam, sky = cam, t, dt, open, ajar, real = i => i, actors }) {
+    const { W, H, fy, cx, TW, L } = this.V, P = Sky.at(sky), Y = i => Math.round(fy - FEET - (i - cam) * FH), X = L - PAD, w = TW + PAD * 2, low = Math.round(fy + cam * FH), out = low - HORIZON - 40 < H, cut = (c, y, a, b) => { const p = Math.round(w * a), q = Math.round(w * b) - p; if (q > 0) x.drawImage(c, p, 0, q, FH, X + p, y, q, FH); };
+    Sky.back(x, P, t, dt); if (out) x.drawImage(this.ground()[0], 0, low - RISE);
+    for (let i = Math.max(0, Math.floor(cam - (H - fy + 20) / FH)); Y(i) + FH > 0; i++) { const y = Y(i); if (y > H) continue; if (!i) { x.drawImage(this.foot(ajar), L - SPRAWL, y); flame(x, cx + TORCH[0], low + TORCH[1], t); } else if (open?.i === i) { cut(this.wall(real(i)), y, 0, open.a); cut(this.wall(real(i)), y, open.b, 1); } else x.drawImage(this.wall(real(i)), X, y); }
+    if (out) x.drawImage(this.ground()[1], 0, low - RISE); if (cam >= .5) Sky.weather(x, P, t);
+    if (open) { const r = this.room(open.f), y = Y(open.i); cut(r.canvas, y, open.a, open.b); if (open.b - open.a > .9) for (const [a, b] of r.flames) flame(x, X + a, y + b, t); }
+    actors?.(x); if (cam < .5) Sky.weather(x, P, t); Sky.front(x, P, t);
+  }
+};
