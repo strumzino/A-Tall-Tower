@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One more day</title>
+<meta name="claude:search" content="A pixel-art roguelike for quitting a substance. Each clean day clears one floor of a tower for XP and coins, with bosses at milestones, a coin shop of wearable power-ups, an outfit store unlocked by days, minigames and a breathing fight for cravings. Looks like a 24-bit console RPG with a dress-up character. Also known as a sobriety tracker, quit counter or habit game.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Jersey+20&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="game" data-at="load">
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <header id="hud">
+    <button id="face" aria-label="Open your log"><canvas width="34" height="34"></canvas></button>
+    <div id="lvl"><p><b id="lv">Level 1</b> <span id="rank">Rookie</span></p><div class="meter" role="progressbar" aria-label="XP to next level" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+    <div id="demo" hidden><b>Demo<span> save, nothing is kept</span></b><button data-demo="1">+1 day</button><button data-demo="7">+7 days</button><button data-demo="coins" aria-label="Add 500 coins">+500<img alt="" width="22" height="22"></button><button data-demo="exit">Exit</button></div>
+    <p id="purse"><img alt="" width="28" height="28"><b id="coins">0</b><span class="sr"> coins</span></p>
+    <button id="snd" aria-label="Sound"></button>
+  </header>
+
+  <main id="home">
+    <div id="sign"><h1 id="floor">Floor 1</h1><p id="place">The Dungeon</p></div>
+    <div id="boss"><div id="cells"></div><p id="next"></p></div>
+    <ul id="buffs" aria-label="Boons for this run"></ul>
+    <button id="pet" aria-label="Pat your fella"></button>
+    <button id="fight" class="btn sm"><img alt="" width="32" height="32"><span>Craving? <br>Fight it</span></button>
+    <div id="low">
+      <div id="say"><b id="who"></b><p id="line" aria-hidden="true"></p><p id="lineSr" class="sr" aria-live="polite"></p></div>
+      <button id="go" class="btn big"></button>
+      <button id="oops" class="link">I slipped</button>
+    </div>
+  </main>
+
+  <section id="win" hidden><h2 id="wt"></h2><div id="wb" tabindex="-1"></div><div id="act" hidden></div></section>
+
+  <nav id="dock" aria-label="Places"></nav>
+  <section id="intro" hidden></section>
+  <section id="cab" hidden></section>
+  <div id="wipe" aria-hidden="true"></div>
+  <div id="toasts" role="status"></div>
+</div>
+<dialog id="pop"><div id="popin"></div><canvas class="fx" aria-hidden="true"></canvas></dialog>
+
+<script src="js/pix.js"></script>
+<script src="js/fella.js"></script>
+<script src="js/gear.js"></script>
+<script src="js/world.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/rules.js"></script>
+<script src="js/arcade.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
